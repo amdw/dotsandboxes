@@ -126,11 +126,12 @@ pub fn make_move(data: &CompoundPositionData, m: CPosMove) -> Result<MoveResult,
     }
     let outcome = pos.make_move(m);
     let part = &pos.parts()[m.part];
-    let captured = candidates.into_iter()
+    let captured = candidates
+        .into_iter()
         .filter(|&(x, y)| part.is_captured(x, y))
-        .map(|(x, y)| Coin{ part: m.part, x: x, y: y })
+        .map(|(x, y)| Coin { part: m.part, x: x, y: y })
         .collect();
-    Ok(MoveResult{
+    Ok(MoveResult {
         m: m,
         position: pos.to_data(),
         coins_captured: outcome.coins_captured,
@@ -151,13 +152,17 @@ pub const MAX_CACHED_POSITIONS: usize = (1 << 24) / 8 * 7;
 // With max_new, give up (returning None) if that would need more than that many positions
 // which aren't already cached: i.e. only evaluate it if that's cheap, or evaluate a long
 // calculation in chunks, each carrying on from what earlier ones cached, until done.
-pub fn evaluate_with(evaluator: &mut Evaluator<CPosMove>, data: &CompoundPositionData, max_new: Option<usize>) -> Result<Option<Evaluation>, String> {
+pub fn evaluate_with(
+    evaluator: &mut Evaluator<CPosMove>,
+    data: &CompoundPositionData,
+    max_new: Option<usize>,
+) -> Result<Option<Evaluation>, String> {
     let pos = position_from(data)?;
     let Some((value, per_move)) = evaluator.eval_with_moves_limited(&pos, max_new.unwrap_or(usize::MAX)) else {
         return Ok(None);
     };
-    let moves = pos.legal_moves().into_iter().map(|m| MoveValue{ m: m, value: per_move[&m] }).collect();
-    Ok(Some(Evaluation{ value: value, moves: moves }))
+    let moves = pos.legal_moves().into_iter().map(|m| MoveValue { m: m, value: per_move[&m] }).collect();
+    Ok(Some(Evaluation { value: value, moves: moves }))
 }
 
 pub fn evaluate(data: &CompoundPositionData) -> Result<Evaluation, String> {
@@ -165,13 +170,17 @@ pub fn evaluate(data: &CompoundPositionData) -> Result<Evaluation, String> {
 }
 
 // Calculate Nimstring values with a calculator kept between calculations (see evaluate_with)
-pub fn nimstring_analysis_with(calculator: &mut NimstringCalculator, data: &CompoundPositionData, max_new: Option<usize>) -> Result<Option<NimstringAnalysis>, String> {
+pub fn nimstring_analysis_with(
+    calculator: &mut NimstringCalculator,
+    data: &CompoundPositionData,
+    max_new: Option<usize>,
+) -> Result<Option<NimstringAnalysis>, String> {
     let pos = position_from(data)?;
     let Some(analysis) = calculator.analysis_limited(&pos, max_new.unwrap_or(usize::MAX)) else {
         return Ok(None);
     };
-    let moves = pos.legal_moves().into_iter().map(|m| MoveValue{ m: m, value: analysis.per_move[&m] }).collect();
-    Ok(Some(NimstringAnalysis{ value: analysis.value, components: analysis.components, moves: moves }))
+    let moves = pos.legal_moves().into_iter().map(|m| MoveValue { m: m, value: analysis.per_move[&m] }).collect();
+    Ok(Some(NimstringAnalysis { value: analysis.value, components: analysis.components, moves: moves }))
 }
 
 pub fn nimstring_analysis(data: &CompoundPositionData) -> Result<NimstringAnalysis, String> {
@@ -207,13 +216,16 @@ pub fn split(data: &CompoundPositionData) -> Result<Option<CompoundPositionData>
 }
 
 pub fn examples() -> Vec<Example> {
-    examples::catalogue().into_iter().map(|e| Example{
-        id: e.id,
-        title: e.title,
-        description: e.description,
-        position: e.position.to_data(),
-        moves: e.moves,
-    }).collect()
+    examples::catalogue()
+        .into_iter()
+        .map(|e| Example {
+            id: e.id,
+            title: e.title,
+            description: e.description,
+            position: e.position.to_data(),
+            moves: e.moves,
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -248,12 +260,12 @@ mod tests {
         let result = make_move(&result.position, CPosMove::new(0, 1, 0, Side::Left)).unwrap();
         assert_eq!(CPosMove::new(0, 0, 0, Side::Right), result.m);
         assert_eq!(1, result.coins_captured);
-        assert_eq!(vec![Coin{ part: 0, x: 1, y: 0 }], result.captured);
+        assert_eq!(vec![Coin { part: 0, x: 1, y: 0 }], result.captured);
         assert!(!result.end_of_turn);
         assert!(!result.end_of_game);
         // Take the last coin
         let result = make_move(&result.position, CPosMove::new(0, 0, 0, Side::Left)).unwrap();
-        assert_eq!(vec![Coin{ part: 0, x: 0, y: 0 }], result.captured);
+        assert_eq!(vec![Coin { part: 0, x: 0, y: 0 }], result.captured);
         assert!(result.end_of_game);
     }
 
@@ -268,7 +280,7 @@ mod tests {
         let data = CompoundPosition::from_single(pos).to_data();
         let result = make_move(&data, CPosMove::new(0, 0, 0, Side::Right)).unwrap();
         assert_eq!(2, result.coins_captured);
-        assert_eq!(vec![Coin{ part: 0, x: 0, y: 0 }, Coin{ part: 0, x: 1, y: 0 }], result.captured);
+        assert_eq!(vec![Coin { part: 0, x: 0, y: 0 }, Coin { part: 0, x: 1, y: 0 }], result.captured);
         assert!(result.end_of_game);
     }
 
@@ -367,8 +379,10 @@ mod tests {
         let result = nimstring_analysis(&CompoundPosition::from_single(examples::p50()).to_data()).unwrap();
         assert_eq!(Value::Nimber(7), result.value);
         assert_eq!(3, result.components.len());
-        assert_eq!(legal_moves(&CompoundPosition::from_single(examples::p50()).to_data()).unwrap().len(),
-                   result.moves.len());
+        assert_eq!(
+            legal_moves(&CompoundPosition::from_single(examples::p50()).to_data()).unwrap().len(),
+            result.moves.len()
+        );
     }
 
     #[test]

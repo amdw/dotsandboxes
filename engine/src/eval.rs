@@ -17,14 +17,14 @@
     along with Dots-and-Boxes Engine.  If not, see <http://www.gnu.org/licenses/>.
 */
 use crate::cache::{self, Cache, CacheValue};
-use crate::game::{Move, Position, SimplePosition, CompoundPosition, Side, CPosMove};
+use crate::game::{CPosMove, CompoundPosition, Move, Position, Side, SimplePosition};
 use crate::nimstring::{self, NimstringPosition};
 use std::cmp;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::marker::PhantomData;
 
-pub trait EvaluablePosition<M> : NimstringPosition<M> {
+pub trait EvaluablePosition<M>: NimstringPosition<M> {
     // Given a loony position and the capture, find the corresponding double-dealing move.
     // Behaviour on a non-loony position is undefined.
     fn find_ddeal_move(&self, m: M) -> M;
@@ -50,13 +50,12 @@ impl EvaluablePosition<Move> for SimplePosition {
         };
 
         if self.valency(v2_x, v2_y) != 2 {
-            panic!("Expected ({},{}) to have valency 2, found {} in {}",
-                   v2_x, v2_y, self.valency(v2_x, v2_y), self);
+            panic!("Expected ({},{}) to have valency 2, found {} in {}", v2_x, v2_y, self.valency(v2_x, v2_y), self);
         }
 
         for s in Side::all_except(excl_side) {
-            if self.is_legal_move(Move{x: v2_x, y: v2_y, side: s}) {
-                return Move{x: v2_x, y: v2_y, side: s};
+            if self.is_legal_move(Move { x: v2_x, y: v2_y, side: s }) {
+                return Move { x: v2_x, y: v2_y, side: s };
             }
         }
 
@@ -87,8 +86,9 @@ impl EvaluablePosition<Move> for SimplePosition {
             }
             // The coin's last string is the one whose far end, if any, hasn't been captured
             // (capturing a coin cuts all its strings)
-            let far_end = Side::ALL.into_iter()
-                .filter(|&s| self.is_legal_move(Move{x: x, y: y, side: s}))
+            let far_end = Side::ALL
+                .into_iter()
+                .filter(|&s| self.is_legal_move(Move { x: x, y: y, side: s }))
                 .map(|s| self.offset(x, y, s))
                 .find(|&far| far.map_or(true, |(fx, fy)| !captured[self.coin_index(fx, fy)]))
                 .expect("Capturable coin should have a string left");
@@ -121,17 +121,13 @@ impl EvaluablePosition<Move> for SimplePosition {
         let centre_distance = mx.abs_diff(self.width()) + my.abs_diff(self.height());
         let offers_coin = self.valency(m.x, m.y) == 2
             || self.offset(m.x, m.y, m.side).is_some_and(|(nx, ny)| self.valency(nx, ny) == 2);
-        if offers_coin {
-            centre_distance + 2 * (self.width() + self.height()) + 1
-        } else {
-            centre_distance
-        }
+        if offers_coin { centre_distance + 2 * (self.width() + self.height()) + 1 } else { centre_distance }
     }
 }
 
 impl EvaluablePosition<CPosMove> for CompoundPosition {
     fn find_ddeal_move(self: &CompoundPosition, capture: CPosMove) -> CPosMove {
-        CPosMove{part: capture.part, m: self.parts[capture.part].find_ddeal_move(capture.m)}
+        CPosMove { part: capture.part, m: self.parts[capture.part].find_ddeal_move(capture.m) }
     }
 
     fn can_capture_all(self: &CompoundPosition) -> bool {
@@ -193,7 +189,7 @@ struct Search<'a> {
 impl<'a> Search<'a> {
     fn new(cache: &'a mut Cache<CachedEvaluation>, max_new: usize) -> Search<'a> {
         let limit = cache.added().saturating_add(max_new as u64);
-        Search{ cache: cache, limit: limit, aborted: false }
+        Search { cache: cache, limit: limit, aborted: false }
     }
 }
 
@@ -201,7 +197,10 @@ impl<'a> Search<'a> {
 // beta). The result is exact if it is strictly inside the window; otherwise it is an upper
 // bound (at or below alpha) or a lower bound (at or above beta) on the value.
 fn eval_moves<M, P>(pos: &mut P, moves: &Vec<M>, mut alpha: isize, beta: isize, search: &mut Search) -> (isize, M)
-where M: Copy + PartialEq, P: EvaluablePosition<M> {
+where
+    M: Copy + PartialEq,
+    P: EvaluablePosition<M>,
+{
     let mut value = -INFINITY;
     let mut best_move = moves[0];
     for &m in moves {
@@ -224,7 +223,10 @@ where M: Copy + PartialEq, P: EvaluablePosition<M> {
 // Evaluate a single move within the window (alpha, beta): the coins it captures, plus or
 // minus the value of the resulting position depending on whether the same player moves again
 fn eval_move<M, P>(pos: &mut P, m: M, alpha: isize, beta: isize, search: &mut Search) -> isize
-where M: Copy + PartialEq, P: EvaluablePosition<M> {
+where
+    M: Copy + PartialEq,
+    P: EvaluablePosition<M>,
+{
     let captures = pos.make_move(m).coins_captured as isize;
     let value = if captures > 0 {
         captures + eval_cache(pos, alpha - captures, beta - captures, search).0
@@ -248,7 +250,10 @@ where M: Copy + PartialEq, P: EvaluablePosition<M> {
 //
 // This returns all the canonical captures available in a position.
 pub fn canonical_moves<M, P>(pos: &P) -> Vec<M>
-where M: Copy, P: EvaluablePosition<M> + Clone {
+where
+    M: Copy,
+    P: EvaluablePosition<M> + Clone,
+{
     let mut pos = pos.clone();
     let captures: Vec<M> = pos.legal_moves().into_iter().filter(|&m| pos.would_capture(m) > 0).collect();
     if !pos.is_loony() {
@@ -265,7 +270,10 @@ where M: Copy, P: EvaluablePosition<M> + Clone {
 // to move has the choice of capturing everything on offer or double-dealing (as in a loony
 // position where neither is known to be best without searching)
 fn moves_to_consider<M, P>(pos: &mut P) -> (Vec<M>, bool)
-where M: Copy + PartialEq, P: EvaluablePosition<M> {
+where
+    M: Copy + PartialEq,
+    P: EvaluablePosition<M>,
+{
     let captures = pos.captures();
     let Some(&capture) = captures.first() else {
         // A position with no captures can't be loony
@@ -276,24 +284,27 @@ where M: Copy + PartialEq, P: EvaluablePosition<M> {
 
     // If there are any canonical captures, just go ahead and make one
     if !pos.is_loony() {
-        return (vec!(capture), false);
+        return (vec![capture], false);
     }
     if let Some(m) = captures.iter().copied().find(|&m| nimstring::would_be_loony(pos, m)) {
-        return (vec!(m), false);
+        return (vec![m], false);
     }
     if pos.can_capture_all() {
-        return (vec!(capture), false);
+        return (vec![capture], false);
     }
 
     // Consider only capturing all and double-dealing in the loony case
     // TODO: Use other canonical play results to further reduce the set of moves considered
     let ddeal_move = pos.find_ddeal_move(capture);
-    (vec!(capture, ddeal_move), true)
+    (vec![capture, ddeal_move], true)
 }
 
 // Evaluate a position within the window (alpha, beta) (see eval_moves), using the cache
 fn eval_cache<M, P>(pos: &mut P, mut alpha: isize, mut beta: isize, search: &mut Search) -> (isize, Option<M>)
-where M: Copy + PartialEq, P: EvaluablePosition<M> {
+where
+    M: Copy + PartialEq,
+    P: EvaluablePosition<M>,
+{
     // A position with a canonical capture (one which can be made without loss) is worth
     // that capture plus the position after it, so it has no need of a cache entry of its
     // own: the cache is kept for positions where there is something to decide. That leaves
@@ -391,7 +402,15 @@ where M: Copy + PartialEq, P: EvaluablePosition<M> {
     debug_assert!(lower <= upper && same_parity(lower) && same_parity(upper));
     let work = cache::work_class(search.cache.added() - added_before + 1);
     if coins <= MAX_CACHED_COINS {
-        search.cache.insert(key, CachedEvaluation{ lower: lower as i8, upper: upper as i8, work: work, best_move: pos.to_canonical_move(best_move) });
+        search.cache.insert(
+            key,
+            CachedEvaluation {
+                lower: lower as i8,
+                upper: upper as i8,
+                work: work,
+                best_move: pos.to_canonical_move(best_move),
+            },
+        );
     }
     (if value <= alpha { upper } else { lower }, Some(best_move))
 }
@@ -402,7 +421,10 @@ where M: Copy + PartialEq, P: EvaluablePosition<M> {
 // algorithm of Plaat et al.): the narrow windows cut off far more of each search, and the
 // cache means little is searched twice.
 fn eval_root<M, P>(pos: &mut P, search: &mut Search) -> (isize, Option<M>)
-where M: Copy + PartialEq, P: EvaluablePosition<M> {
+where
+    M: Copy + PartialEq,
+    P: EvaluablePosition<M>,
+{
     let coins = pos.uncaptured_coins() as isize;
     let (mut lower, mut upper) = (-coins, coins);
     // Most positions reached in play are close to level
@@ -436,14 +458,14 @@ pub struct Evaluator<M> {
 
 impl<M: Copy + PartialEq> Evaluator<M> {
     pub fn new() -> Evaluator<M> {
-        Evaluator{ cache: Cache::unbounded(), moves: PhantomData }
+        Evaluator { cache: Cache::unbounded(), moves: PhantomData }
     }
 
     // An evaluator caching the values of at most max_cached positions (see Cache::new). When
     // full, it forgets the values cheapest to calculate again, so evaluations still complete
     // however many positions they need, but take longer if they need many more than this.
     pub fn with_max_cached(max_cached: usize) -> Evaluator<M> {
-        Evaluator{ cache: Cache::new(max_cached), moves: PhantomData }
+        Evaluator { cache: Cache::new(max_cached), moves: PhantomData }
     }
 
     // Number of positions whose values are cached
@@ -475,7 +497,9 @@ impl<M: Copy + PartialEq> Evaluator<M> {
 
     // Calculate the value function of a given position and a move which achieves that value
     pub fn eval<P>(&mut self, pos: &P) -> (isize, Option<M>)
-    where P: EvaluablePosition<M> + Clone {
+    where
+        P: EvaluablePosition<M> + Clone,
+    {
         let mut pos = pos.clone();
         pos.track_symmetries();
         let mut search = Search::new(&mut self.cache, usize::MAX);
@@ -486,7 +510,10 @@ impl<M: Copy + PartialEq> Evaluator<M> {
     // each legal move (i.e. the net number of coins the player to move gains from the rest
     // of the game by making that move, assuming optimal play thereafter).
     pub fn eval_with_moves<P>(&mut self, pos: &P) -> (isize, HashMap<M, isize>)
-    where M: Hash + Eq, P: EvaluablePosition<M> + Clone {
+    where
+        M: Hash + Eq,
+        P: EvaluablePosition<M> + Clone,
+    {
         self.eval_with_moves_limited(pos, usize::MAX).unwrap()
     }
 
@@ -494,7 +521,10 @@ impl<M: Copy + PartialEq> Evaluator<M> {
     // than max_new positions which aren't already cached: i.e. evaluate it only if that's
     // cheap. The values of positions evaluated before giving up stay cached.
     pub fn eval_with_moves_limited<P>(&mut self, pos: &P, max_new: usize) -> Option<(isize, HashMap<M, isize>)>
-    where M: Hash + Eq, P: EvaluablePosition<M> + Clone {
+    where
+        M: Hash + Eq,
+        P: EvaluablePosition<M> + Clone,
+    {
         let mut pos = pos.clone();
         pos.track_symmetries();
         let mut search = Search::new(&mut self.cache, max_new);
@@ -512,14 +542,20 @@ impl<M: Copy + PartialEq> Evaluator<M> {
 
 // Calculate the value function of a given position and a move which achieves that value
 pub fn eval<M, P>(pos: &P) -> (isize, Option<M>)
-where M: Copy + PartialEq, P: EvaluablePosition<M> + Clone {
+where
+    M: Copy + PartialEq,
+    P: EvaluablePosition<M> + Clone,
+{
     Evaluator::new().eval(pos)
 }
 
 // Calculate the value function of a given position, along with the value achieved by
 // each legal move (see Evaluator::eval_with_moves).
 pub fn eval_with_moves<M, P>(pos: &P) -> (isize, HashMap<M, isize>)
-where M: Copy + Hash + Eq, P: EvaluablePosition<M> + Clone {
+where
+    M: Copy + Hash + Eq,
+    P: EvaluablePosition<M> + Clone,
+{
     Evaluator::new().eval_with_moves(pos)
 }
 
@@ -528,9 +564,9 @@ mod test {
     use crate::eval::*;
     use crate::examples::*;
 
-    use rand::{RngExt, SeedableRng};
     use rand::rngs::StdRng;
     use rand::seq::SliceRandom;
+    use rand::{RngExt, SeedableRng};
     use std::cmp;
     use std::time::Instant;
 
@@ -563,10 +599,10 @@ mod test {
             let (val, _) = eval(&chain);
             let expected_val = -(i as isize);
             assert_eq!(expected_val, val, "Closed {}-chain", i);
-            chain.make_move(Move{x: 0, y: 0, side: Side::Left});
+            chain.make_move(Move { x: 0, y: 0, side: Side::Left });
             let (val, best_move) = eval(&chain);
             assert_eq!(-expected_val, val, "Opened {}-chain", i);
-            assert!(chain.moves_equivalent(best_move.unwrap(), Move{x: 0, y: 0, side: Side::Right}));
+            assert!(chain.moves_equivalent(best_move.unwrap(), Move { x: 0, y: 0, side: Side::Right }));
         }
     }
 
@@ -577,12 +613,12 @@ mod test {
         for i in 2..10 {
             let mut pos = double_chain(i);
             let (val, _) = eval(&pos);
-            let expected_val = 4 - 2*(i as isize);
+            let expected_val = 4 - 2 * (i as isize);
             assert_eq!(expected_val, val, "Evaluation of double chain length {}", i);
-            pos.make_move(Move{x: 0, y: 0, side: Side::Left});
+            pos.make_move(Move { x: 0, y: 0, side: Side::Left });
             let (val, best_move) = eval(&pos);
             assert_eq!(-expected_val, val, "Evaluation of opened double chain length {}", i);
-            assert!(pos.moves_equivalent(best_move.unwrap(), Move{x: 0, y: 0, side: Side::Right}));
+            assert!(pos.moves_equivalent(best_move.unwrap(), Move { x: 0, y: 0, side: Side::Right }));
         }
     }
 
@@ -592,22 +628,22 @@ mod test {
 
         let (val, _) = eval(&pos);
         assert_eq!(-2, val);
-        pos.make_move(Move{x: 0, y: 0, side: Side::Left});
+        pos.make_move(Move { x: 0, y: 0, side: Side::Left });
 
         let (val, best_move) = eval(&pos);
         assert_eq!(2, val);
-        assert!(pos.moves_equivalent(best_move.unwrap(), Move{x: 0, y: 0, side: Side::Right}));
-        pos.make_move(Move{x: 0, y: 0, side: Side::Right});
+        assert!(pos.moves_equivalent(best_move.unwrap(), Move { x: 0, y: 0, side: Side::Right }));
+        pos.make_move(Move { x: 0, y: 0, side: Side::Right });
 
         let (val, best_move) = eval(&pos);
         assert_eq!(1, val);
-        assert!(pos.moves_equivalent(best_move.unwrap(), Move{x: 1, y: 0, side: Side::Right}));
-        pos.make_move(Move{x: 1, y: 0, side: Side::Right});
+        assert!(pos.moves_equivalent(best_move.unwrap(), Move { x: 1, y: 0, side: Side::Right }));
+        pos.make_move(Move { x: 1, y: 0, side: Side::Right });
 
         let (val, best_move) = eval(&pos);
         assert_eq!(0, val);
-        assert!(pos.moves_equivalent(best_move.unwrap(), Move{x: 2, y: 0, side: Side::Right}));
-        pos.make_move(Move{x: 2, y: 0, side: Side::Right});
+        assert!(pos.moves_equivalent(best_move.unwrap(), Move { x: 2, y: 0, side: Side::Right }));
+        pos.make_move(Move { x: 2, y: 0, side: Side::Right });
 
         let (val, _) = eval(&pos);
         assert_eq!(-1, val);
@@ -618,9 +654,9 @@ mod test {
         for i in 2..8 {
             let mut pos = double_loop(i);
             let (val, _) = eval(&pos);
-            let expected_val = 8 - 4*(i as isize);
+            let expected_val = 8 - 4 * (i as isize);
             assert_eq!(expected_val, val, "Evaluation of double loop width {}", i);
-            pos.make_move(Move{x: 0, y: 0, side: Side::Right});
+            pos.make_move(Move { x: 0, y: 0, side: Side::Right });
             let (val, _) = eval(&pos);
             assert_eq!(-expected_val, val, "Evaluation of opened double loop width {}", i);
         }
@@ -632,23 +668,23 @@ mod test {
         let (val, best_move) = eval(&pos);
         let best_move = best_move.unwrap();
         assert_eq!(3, val);
-        assert!(pos.moves_equivalent(best_move, Move{x: 2, y: 1, side: Side::Bottom}));
+        assert!(pos.moves_equivalent(best_move, Move { x: 2, y: 1, side: Side::Bottom }));
 
-        pos.make_move(Move{x: 2, y: 1, side: Side::Bottom});
+        pos.make_move(Move { x: 2, y: 1, side: Side::Bottom });
         let (val, best_move) = eval(&pos);
         let best_move = best_move.unwrap();
         assert_eq!(-3, val);
         // Several moves are equally good here, so check the one chosen is among them
         let (_, per_move) = eval_with_moves(&pos);
         assert_eq!(-3, per_move[&best_move]);
-        assert_eq!(-3, per_move[&Move{x: 0, y: 0, side: Side::Bottom}]);
+        assert_eq!(-3, per_move[&Move { x: 0, y: 0, side: Side::Bottom }]);
 
-        pos.make_move(Move{x: 0, y: 0, side: Side::Bottom});
+        pos.make_move(Move { x: 0, y: 0, side: Side::Bottom });
         let (val, _) = eval(&pos);
         assert_eq!(3, val);
 
-        pos.undo_move(Move{x: 0, y: 0, side: Side::Bottom});
-        pos.make_move(Move{x: 0, y: 2, side: Side::Left});
+        pos.undo_move(Move { x: 0, y: 0, side: Side::Bottom });
+        pos.make_move(Move { x: 0, y: 2, side: Side::Left });
         let (val, _) = eval(&pos);
         assert_eq!(5, val);
     }
@@ -660,9 +696,9 @@ mod test {
         let best_move = best_move.unwrap();
         let expected_val = 9;
         assert_eq!(expected_val, val);
-        assert!(pos.moves_equivalent(best_move, Move{x: 4, y: 0, side: Side::Bottom}));
+        assert!(pos.moves_equivalent(best_move, Move { x: 4, y: 0, side: Side::Bottom }));
 
-        pos.make_move(Move{x: 4, y: 0, side: Side::Bottom});
+        pos.make_move(Move { x: 4, y: 0, side: Side::Bottom });
         let (val, _) = eval(&pos);
         assert_eq!(-expected_val, val);
     }
@@ -677,17 +713,15 @@ mod test {
     }
 
     impl OLMTCase {
-        fn new(i: usize, k: usize, exp_val: isize,
-            taking_optimal: bool, ddeal_optimal: bool) -> OLMTCase {
-            OLMTCase{i: i, k: k, exp_val: exp_val,
-                taking_optimal: taking_optimal, ddeal_optimal: ddeal_optimal}
+        fn new(i: usize, k: usize, exp_val: isize, taking_optimal: bool, ddeal_optimal: bool) -> OLMTCase {
+            OLMTCase { i: i, k: k, exp_val: exp_val, taking_optimal: taking_optimal, ddeal_optimal: ddeal_optimal }
         }
     }
 
     #[test]
     fn eval_one_long_multi_three() {
         // Check the P_{i,4} table from the paper
-        let cases = vec!(
+        let cases = vec![
             OLMTCase::new(0, 4, -4, true, false),
             OLMTCase::new(1, 4, -3, false, true),
             OLMTCase::new(2, 4, -2, false, true),
@@ -697,7 +731,7 @@ mod test {
             OLMTCase::new(6, 4, -2, true, false),
             OLMTCase::new(7, 4, -1, true, true),
             OLMTCase::new(8, 4, -2, true, false),
-        );
+        ];
 
         for case in cases.iter() {
             let mut pos = one_long_multi_three(case.i, case.k);
@@ -718,7 +752,7 @@ mod test {
             if case.i > 0 {
                 assert_eq!(2, moves_to_consider(&mut pos).0.len());
             }
-            assert_eq!(-case.exp_val-1, val, "{:?}", case);
+            assert_eq!(-case.exp_val - 1, val, "{:?}", case);
 
             let mut ok_moves: Vec<CPosMove> = Vec::with_capacity(2);
             if case.taking_optimal {
@@ -727,14 +761,19 @@ mod test {
             if case.ddeal_optimal {
                 ok_moves.push(CPosMove::new(part, 2, 0, Side::Right));
             }
-            assert!(ok_moves.iter().any(|&m| pos.moves_equivalent(m, best_move.unwrap())),
-                "{:?} {:?} {}", case, ok_moves, best_move.unwrap());
+            assert!(
+                ok_moves.iter().any(|&m| pos.moves_equivalent(m, best_move.unwrap())),
+                "{:?} {:?} {}",
+                case,
+                ok_moves,
+                best_move.unwrap()
+            );
         }
     }
 
     #[test]
     fn multiple_loony_parts() {
-        let mut pos = CompoundPosition::new(vec!(make_chain(2), make_chain(2)));
+        let mut pos = CompoundPosition::new(vec![make_chain(2), make_chain(2)]);
         pos.make_move(CPosMove::new(0, 0, 0, Side::Left));
         pos.make_move(CPosMove::new(1, 0, 0, Side::Left));
         assert_eq!(1, moves_to_consider(&mut pos).0.len());
@@ -748,11 +787,8 @@ mod test {
         let mut moves = pos.legal_moves();
         moves.as_mut_slice().shuffle(r);
         let max_remaining_moves = 9; // Limits running cost of naive minimax
-        let min_move_count: usize = if moves.len() > max_remaining_moves {
-            moves.len() - max_remaining_moves
-        } else {
-            0
-        };
+        let min_move_count: usize =
+            if moves.len() > max_remaining_moves { moves.len() - max_remaining_moves } else { 0 };
         let move_count = r.random_range(min_move_count..moves.len() + 1);
         for i in 0..move_count {
             let m = moves[i];
@@ -771,11 +807,7 @@ mod test {
         for &m in &moves {
             let outcome = pos.make_move(m);
             let captures = outcome.coins_captured as isize;
-            let m_val = if captures > 0 {
-                captures + naive_minimax(pos)
-            } else {
-                -naive_minimax(pos)
-            };
+            let m_val = if captures > 0 { captures + naive_minimax(pos) } else { -naive_minimax(pos) };
             pos.undo_move(m);
             result = cmp::max(result, m_val);
         }
@@ -801,11 +833,7 @@ mod test {
                 let outcome = pos.make_move(best_move);
                 let captures = outcome.coins_captured as isize;
                 let (next_val, _) = eval(&pos);
-                let expected_next_val = if captures > 0 {
-                    expected_val - captures
-                } else {
-                    -expected_val
-                };
+                let expected_next_val = if captures > 0 { expected_val - captures } else { -expected_val };
                 assert_eq!(expected_next_val, next_val);
             }
 
@@ -904,7 +932,10 @@ mod test {
     // Whether captures alone can take every remaining coin, found by making them: an
     // independent check of EvaluablePosition::can_capture_all
     fn can_capture_all_by_play<M, P>(pos: &mut P) -> bool
-    where M: Copy, P: EvaluablePosition<M> {
+    where
+        M: Copy,
+        P: EvaluablePosition<M>,
+    {
         // Making a move never makes another one illegal, so list the legal moves once, and
         // make and remove the captures among them, pass by pass, until a pass finds none.
         let mut remaining = pos.legal_moves();
@@ -1068,7 +1099,10 @@ mod test {
         assert!(evaluator.positions_evaluated() > evaluator.cached_positions() as u64);
         // Each position evaluated is either still cached or has been forgotten
         assert_eq!(1000, evaluator.max_cached());
-        assert_eq!(evaluator.positions_evaluated(), evaluator.cached_positions() as u64 + evaluator.positions_forgotten());
+        assert_eq!(
+            evaluator.positions_evaluated(),
+            evaluator.cached_positions() as u64 + evaluator.positions_forgotten()
+        );
     }
 
     #[test]
@@ -1117,7 +1151,15 @@ mod test {
             let mut search = Search::new(&mut cache, usize::MAX);
             let (val, _) = eval_cache(&mut pos, alpha, beta, &mut search);
             if val <= alpha {
-                assert!(true_val <= val, "{} not an upper bound on {} in ({}, {}): {}", val, true_val, alpha, beta, pos);
+                assert!(
+                    true_val <= val,
+                    "{} not an upper bound on {} in ({}, {}): {}",
+                    val,
+                    true_val,
+                    alpha,
+                    beta,
+                    pos
+                );
                 upper += 1;
             } else if val >= beta {
                 assert!(true_val >= val, "{} not a lower bound on {} in ({}, {}): {}", val, true_val, alpha, beta, pos);
@@ -1148,7 +1190,8 @@ mod test {
                 if distinct.contains(&m) {
                     continue;
                 }
-                let kept = *distinct.iter()
+                let kept = *distinct
+                    .iter()
                     .find(|k| k.x == m.x && k.y == m.y && pos.offset(k.x, k.y, k.side).is_none())
                     .unwrap_or_else(|| panic!("No distinct ground string for {} in {}", m, pos));
                 assert_eq!(values[&kept], values[&m], "{} vs {} in {}", kept, m, pos);
@@ -1161,14 +1204,14 @@ mod test {
 
     // TODO: Test that rotations and reflections do not affect the evaluation
 
-//    #[test]
-//    fn eval_p50() {
-//        let mut pos = p50();
-//        let (val, best_move) = eval(&pos);
-//        let best_move = best_move.unwrap();
-//        assert_eq!(4, val);
-//        assert!(pos.moves_equivalent(best_move, Move{x: 0, y: 3, side: Side::Right})
-//                || pos.moves_equivalent(best_move, Move{x: 0, y: 3, side: Side::Bottom})
-//                || pos.moves_equivalent(best_move, Move{x: 0, y: 3, side: Side::Left}));
-//    }
+    //    #[test]
+    //    fn eval_p50() {
+    //        let mut pos = p50();
+    //        let (val, best_move) = eval(&pos);
+    //        let best_move = best_move.unwrap();
+    //        assert_eq!(4, val);
+    //        assert!(pos.moves_equivalent(best_move, Move{x: 0, y: 3, side: Side::Right})
+    //                || pos.moves_equivalent(best_move, Move{x: 0, y: 3, side: Side::Bottom})
+    //                || pos.moves_equivalent(best_move, Move{x: 0, y: 3, side: Side::Left}));
+    //    }
 }

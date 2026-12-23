@@ -58,5 +58,14 @@ fn main() {
     };
     let t = Instant::now();
     let (v, m) = e.eval(&pos);
-    println!("{}x{}: value {} move {:?} time {:.2?} positions {} forgotten {}", a[0], a[1], v, m.map(|m| m.to_string()), t.elapsed(), e.positions_evaluated(), e.positions_forgotten());
+    println!(
+        "{}x{}: value {} move {:?} time {:.2?} positions {} forgotten {}",
+        a[0],
+        a[1],
+        v,
+        m.map(|m| m.to_string()),
+        t.elapsed(),
+        e.positions_evaluated(),
+        e.positions_forgotten()
+    );
 }

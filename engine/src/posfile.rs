@@ -20,7 +20,7 @@
 // a first line giving the width and height of each part, followed by one move per line
 // (with the part number first for positions of more than one part), and optionally
 // undo moves (prefixed with "u"), comments (starting with "#") and blank lines.
-use crate::game::{Move, Position, SimplePosition, CompoundPosition, Side, CPosMove};
+use crate::game::{CPosMove, CompoundPosition, Move, Position, Side, SimplePosition};
 
 use regex::Regex;
 use std::io::{BufRead, Cursor};
@@ -52,8 +52,8 @@ pub fn parse_simple_move(input: &str) -> Result<Move, String> {
         let y = caps[2].parse::<usize>().map_err(|e| format!("Bad y coordinate: {}", e))?;
         let side_s = &caps[3];
         match parse_side(side_s) {
-            Some(side) => Ok(Move{x: x, y: y, side: side}),
-            None => Err(format!("Unrecognised side: [{}]", side_s))
+            Some(side) => Ok(Move { x: x, y: y, side: side }),
+            None => Err(format!("Unrecognised side: [{}]", side_s)),
         }
     } else {
         Err(format!("Could not extract move from [{}]", input))
@@ -65,7 +65,7 @@ pub fn parse_simple_move(input: &str) -> Result<Move, String> {
 pub fn parse_compound_move(input: &str, pos: &CompoundPosition) -> Result<CPosMove, String> {
     if pos.parts().len() == 1 {
         if let Ok(m) = parse_simple_move(input) {
-            return Ok(CPosMove{part: 0, m: m});
+            return Ok(CPosMove { part: 0, m: m });
         }
     }
     let move_re = Regex::new(r"^([0-9]+) (.*)$").unwrap();
@@ -76,7 +76,7 @@ pub fn parse_compound_move(input: &str, pos: &CompoundPosition) -> Result<CPosMo
             return Err(format!("Part {} out of bounds (count={})", p, pos.parts().len()));
         }
         if let Ok(m) = parse_simple_move(rest) {
-            Ok(CPosMove{part: p, m: m})
+            Ok(CPosMove { part: p, m: m })
         } else {
             Err(format!("Could not parse [{}] as SimplePosition move", rest))
         }
@@ -88,21 +88,19 @@ pub fn parse_compound_move(input: &str, pos: &CompoundPosition) -> Result<CPosMo
 // Read a position. Unlike the interactive CLI, illegal moves are errors.
 pub fn parse_reader<R: BufRead>(reader: R) -> Result<CompoundPosition, String> {
     let mut lines = reader.lines();
-    let size_spec = lines.next().map_or(
-        Err("No lines found".to_string()),
-        |l| l.map_err(|e| format!("Could not read first line: {}", e)))?;
+    let size_spec = lines
+        .next()
+        .map_or(Err("No lines found".to_string()), |l| l.map_err(|e| format!("Could not read first line: {}", e)))?;
     let mut size_spec_parts: Vec<usize> = Vec::with_capacity(2);
     for part in size_spec.split_whitespace() {
-        let dim = part.parse::<usize>().map_err(
-            |e| format!("Could not parse int from [{}]: {}", part, e))?;
+        let dim = part.parse::<usize>().map_err(|e| format!("Could not parse int from [{}]: {}", part, e))?;
         if dim == 0 {
             return Err("Dimensions must be positive".to_string());
         }
         size_spec_parts.push(dim);
     }
     if size_spec_parts.len() < 2 || size_spec_parts.len() % 2 != 0 {
-        return Err(format!(
-            "Expected an even number of dimensions and at least 2, found: {:?}", size_spec_parts));
+        return Err(format!("Expected an even number of dimensions and at least 2, found: {:?}", size_spec_parts));
     }
     let mut parts: Vec<SimplePosition> = Vec::with_capacity(size_spec_parts.len() / 2);
     for pair in size_spec_parts.chunks(2) {
@@ -174,7 +172,7 @@ mod tests {
         let pos = CompoundPosition::from_single(SimplePosition::new_game(6, 6));
         assert_eq!(CPosMove::new(0, 3, 5, Side::Top), parse_compound_move("3 5 t", &pos).unwrap());
 
-        let pos = CompoundPosition::new(vec!(make_chain(5), make_chain(5)));
+        let pos = CompoundPosition::new(vec![make_chain(5), make_chain(5)]);
         assert_eq!(CPosMove::new(1, 0, 1, Side::Left), parse_compound_move("1 0 1 l", &pos).unwrap());
         let parsed = parse_compound_move("2 0 0 l", &pos);
         assert!(parsed.err().unwrap().contains("Part 2 out of bounds"));
@@ -182,9 +180,7 @@ mod tests {
 
     #[test]
     fn parse_simple_position() {
-        let input_str = vec!(
-            "3 1", "0 0 t", "0 0 b", "1 0 t", "1 0 b", "2 0 t", "2 0 b"
-        ).join("\n");
+        let input_str = vec!["3 1", "0 0 t", "0 0 b", "1 0 t", "1 0 b", "2 0 t", "2 0 b"].join("\n");
         let expected = CompoundPosition::from_single(make_chain(3));
         let actual = parse_str(&input_str).unwrap();
         assert_eq!(true, expected.eq(&actual), "{}", actual);
@@ -192,13 +188,27 @@ mod tests {
 
     #[test]
     fn parse_compound_position() {
-        let input_str = vec!(
+        let input_str = vec![
             "3 1 4 1",
-            "# A comment followed by a blank line", "",
-            "0 0 0 t", "0 0 0 b", "0 1 0 t", "0 1 0 b", "0 2 0 t", "0 2 0 b",
-            "1 0 0 t", "1 0 0 b", "1 1 0 t", "1 1 0 b", "1 2 0 t", "1 2 0 b", "1 3 0 t", "1 3 0 b"
-        ).join("\n");
-        let expected = CompoundPosition::new(vec!(make_chain(3), make_chain(4)));
+            "# A comment followed by a blank line",
+            "",
+            "0 0 0 t",
+            "0 0 0 b",
+            "0 1 0 t",
+            "0 1 0 b",
+            "0 2 0 t",
+            "0 2 0 b",
+            "1 0 0 t",
+            "1 0 0 b",
+            "1 1 0 t",
+            "1 1 0 b",
+            "1 2 0 t",
+            "1 2 0 b",
+            "1 3 0 t",
+            "1 3 0 b",
+        ]
+        .join("\n");
+        let expected = CompoundPosition::new(vec![make_chain(3), make_chain(4)]);
         let actual = parse_str(&input_str).unwrap();
         assert_eq!(true, expected.eq(&actual), "{}", actual);
     }
@@ -226,12 +236,12 @@ mod tests {
 
     #[test]
     fn write_round_trip() {
-        let positions = vec!(
+        let positions = vec![
             CompoundPosition::from_single(SimplePosition::new_game(3, 3)),
             CompoundPosition::from_single(p50()),
             CompoundPosition::from_single(ex3p12()),
             one_long_multi_three(3, 4),
-        );
+        ];
         for pos in positions {
             let written = write(&pos);
             let parsed = parse_str(&written).unwrap();
@@ -242,9 +252,11 @@ mod tests {
 
     #[test]
     fn write_format() {
-        assert_eq!("3 1\n0 0 t\n1 0 t\n2 0 t\n0 0 b\n1 0 b\n2 0 b\n",
-                   write(&CompoundPosition::from_single(make_chain(3))));
-        let pos = CompoundPosition::new(vec!(make_chain(1), SimplePosition::new_game(1, 1)));
+        assert_eq!(
+            "3 1\n0 0 t\n1 0 t\n2 0 t\n0 0 b\n1 0 b\n2 0 b\n",
+            write(&CompoundPosition::from_single(make_chain(3)))
+        );
+        let pos = CompoundPosition::new(vec![make_chain(1), SimplePosition::new_game(1, 1)]);
         assert_eq!("1 1 1 1\n0 0 0 t\n0 0 0 b\n", write(&pos));
     }
 
@@ -257,7 +269,9 @@ mod tests {
         check(include_str!("../ex3p1.pos"), CompoundPosition::from_single(ex3p1()));
         check(include_str!("../p50.pos"), CompoundPosition::from_single(p50()));
         check(include_str!("../p50bl.pos"), CompoundPosition::from_single(p50_bottomleft()));
-        check(include_str!("../p3_4.pos"),
-              CompoundPosition::new(vec!(make_chain(3), make_chain(3), make_chain(3), make_chain(4))));
+        check(
+            include_str!("../p3_4.pos"),
+            CompoundPosition::new(vec![make_chain(3), make_chain(3), make_chain(3), make_chain(4)]),
+        );
     }
 }

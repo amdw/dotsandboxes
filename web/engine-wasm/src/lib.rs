@@ -21,11 +21,11 @@
 pub mod api;
 
 use dabengine::eval::Evaluator;
-use dabengine::nimstring::NimstringCalculator;
 use dabengine::game::{CPosMove, CompoundPositionData};
-use std::cell::RefCell;
+use dabengine::nimstring::NimstringCalculator;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
 
 thread_local! {
@@ -106,12 +106,22 @@ pub fn cache_stats(kind: &str) -> Result<JsValue, JsError> {
     let stats = if kind == "evaluate" {
         EVALUATOR.with(|evaluator| {
             let e = evaluator.borrow();
-            CacheStats{ calculated: e.positions_evaluated() as f64, cached: e.cached_positions() as f64, capacity: e.max_cached() as f64, forgotten: e.positions_forgotten() as f64 }
+            CacheStats {
+                calculated: e.positions_evaluated() as f64,
+                cached: e.cached_positions() as f64,
+                capacity: e.max_cached() as f64,
+                forgotten: e.positions_forgotten() as f64,
+            }
         })
     } else {
         NIMSTRING.with(|calculator| {
             let c = calculator.borrow();
-            CacheStats{ calculated: c.positions_calculated() as f64, cached: c.cached_positions() as f64, capacity: c.max_cached() as f64, forgotten: c.positions_forgotten() as f64 }
+            CacheStats {
+                calculated: c.positions_calculated() as f64,
+                cached: c.cached_positions() as f64,
+                capacity: c.max_cached() as f64,
+                forgotten: c.positions_forgotten() as f64,
+            }
         })
     };
     to_js(Ok(stats))
