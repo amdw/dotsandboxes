@@ -1,0 +1,5 @@
+# Commits for git blame to skip. GitHub uses this file automatically; to use it locally, run
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format the Rust code with rustfmt (#146)
+051500ff5d00cc403bcb525a42b1baff2b035972

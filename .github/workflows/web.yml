@@ -7,11 +7,13 @@ on:
     paths:
       - 'engine/**'
       - 'web/**'
+      - 'rustfmt.toml'
       - '.github/workflows/web.yml'
   pull_request:
     paths:
       - 'engine/**'
       - 'web/**'
+      - 'rustfmt.toml'
       - '.github/workflows/web.yml'
 
 permissions: {}
@@ -47,6 +49,9 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web/app/package-lock.json
+      - name: Check Rust formatting
+        working-directory: web/engine-wasm
+        run: cargo fmt --check
       - name: Install WebAssembly toolchain
         run: |
           rustup target add wasm32-unknown-unknown
