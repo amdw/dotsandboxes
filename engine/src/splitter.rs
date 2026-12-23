@@ -16,11 +16,11 @@
     You should have received a copy of the GNU Affero General Public License
     along with Dots-and-Boxes Engine.  If not, see <http://www.gnu.org/licenses/>.
 */
-use crate::game::{Move, CPosMove, Position, CompoundPosition, SimplePosition, Side};
+use crate::game::{CPosMove, CompoundPosition, Move, Position, Side, SimplePosition};
 use std::cmp;
 use std::iter;
 
-pub trait SplittablePosition<M> : Position<M> {
+pub trait SplittablePosition<M>: Position<M> {
     // Split a Position into its independent fragments.
     // If the position is fully connected, the result will consist of a single element
     // representing the whole position.
@@ -50,7 +50,7 @@ pub fn fragments(pos: &SimplePosition) -> Vec<Fragment> {
                 search(pos, x, y, &mut visited, &mut frag_coords);
                 let position = make_fragment(pos, &frag_coords);
                 frag_coords.sort();
-                result.push(Fragment{ coins: frag_coords, position: position });
+                result.push(Fragment { coins: frag_coords, position: position });
             }
         }
     }
@@ -75,12 +75,17 @@ impl SplittablePosition<CPosMove> for CompoundPosition {
 }
 
 // Depth-first search to find all coordinates which are part of the fragment including (x, y)
-fn search(pos: &SimplePosition, x: usize, y: usize,
-          visited: &mut Vec<Vec<bool>>, frag_coords: &mut Vec<(usize, usize)>) {
+fn search(
+    pos: &SimplePosition,
+    x: usize,
+    y: usize,
+    visited: &mut Vec<Vec<bool>>,
+    frag_coords: &mut Vec<(usize, usize)>,
+) {
     visited[x][y] = true;
     frag_coords.push((x, y));
     for side in Side::ALL {
-        if pos.is_legal_move(Move{x: x, y: y, side: side}) {
+        if pos.is_legal_move(Move { x: x, y: y, side: side }) {
             if let Some((next_x, next_y)) = pos.offset(x, y, side) {
                 if !visited[next_x][next_y] {
                     search(pos, next_x, next_y, visited, frag_coords);
@@ -92,16 +97,16 @@ fn search(pos: &SimplePosition, x: usize, y: usize,
 
 // Build the sub-position from a list of coordinates
 fn make_fragment(pos: &SimplePosition, coords: &Vec<(usize, usize)>) -> SimplePosition {
-    let (x_left, x_right, y_top, y_bottom) = coords.iter().fold(
-        (coords[0].0, coords[0].0, coords[0].1, coords[0].1),
-        |(xl, xr, yt, yb), &(x, y)| (cmp::min(xl, x), cmp::max(xr, x), cmp::min(yt, y), cmp::max(yb, y))
-    );
+    let (x_left, x_right, y_top, y_bottom) =
+        coords.iter().fold((coords[0].0, coords[0].0, coords[0].1, coords[0].1), |(xl, xr, yt, yb), &(x, y)| {
+            (cmp::min(xl, x), cmp::max(xr, x), cmp::min(yt, y), cmp::max(yb, y))
+        });
     let mut frag_pos = SimplePosition::new_end_game(x_right - x_left + 1, y_bottom - y_top + 1);
     for &(x, y) in coords {
         let (frag_x, frag_y) = (x - x_left, y - y_top);
         for side in Side::ALL {
-            let frag_move = Move{x: frag_x, y: frag_y, side: side};
-            let legal_in_pos = pos.is_legal_move(Move{x: x, y: y, side: side});
+            let frag_move = Move { x: frag_x, y: frag_y, side: side };
+            let legal_in_pos = pos.is_legal_move(Move { x: x, y: y, side: side });
             let legal_in_frag = frag_pos.is_legal_move(frag_move);
             if legal_in_pos && !legal_in_frag {
                 frag_pos.undo_move(frag_move);
@@ -113,8 +118,8 @@ fn make_fragment(pos: &SimplePosition, coords: &Vec<(usize, usize)>) -> SimplePo
 
 #[cfg(test)]
 mod tests {
-    use crate::splitter::*;
     use crate::examples::*;
+    use crate::splitter::*;
 
     #[test]
     fn split_p50() {
@@ -165,10 +170,7 @@ mod tests {
 
     #[test]
     fn split_compound() {
-        let pos = CompoundPosition::new(vec!(
-            multi_chains(5, 2),
-            multi_chains(5, 2)
-        ));
+        let pos = CompoundPosition::new(vec![multi_chains(5, 2), multi_chains(5, 2)]);
         let split = pos.split();
         assert_eq!(4, split.len());
         let chains: Vec<&SimplePosition> = split.iter().filter(|&p| p.eq(&make_chain(5))).collect();

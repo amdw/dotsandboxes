@@ -32,12 +32,10 @@ fn main() {
         let width = args[1].parse::<usize>().unwrap();
         let height = args[2].parse::<usize>().unwrap();
         cli::main_loop_start(width, height);
-    }
-    else if args.len() == 2 {
+    } else if args.len() == 2 {
         let filename = &args[1];
         cli::main_loop_file(filename);
-    }
-    else {
+    } else {
         usage(&args[0]);
         process::exit(1);
     }

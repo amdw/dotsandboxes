@@ -17,20 +17,19 @@
     along with Dots-and-Boxes Engine.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-use crate::game::{Move, SimplePosition, CompoundPosition, CPosMove};
-use crate::nimstring;
 use crate::eval::{self, EvaluablePosition};
+use crate::game::{CPosMove, CompoundPosition, Move, SimplePosition};
+use crate::nimstring;
 use crate::posfile;
 
+use regex::Regex;
 use std::fmt::Display;
+use std::fs::File;
 use std::hash::Hash;
 use std::io;
-use std::fs::File;
-use regex::Regex;
 use std::time::Instant;
 
-#[derive(PartialEq)]
-#[derive(Debug)]
+#[derive(PartialEq, Debug)]
 enum Command<M> {
     MakeMove(M),
     UndoMove(M),
@@ -40,19 +39,22 @@ enum Command<M> {
     Quit,
 }
 
-impl <M: Copy + Display + Eq + Hash> Command<M> {
+impl<M: Copy + Display + Eq + Hash> Command<M> {
     fn execute<P>(self: &Command<M>, pos: &mut P)
-    where P: CLIPosition<M> {
+    where
+        P: CLIPosition<M>,
+    {
         match self {
             &Command::MakeMove(m) => {
                 if pos.is_legal_move(m) {
                     pos.make_move(m);
-                }
-                else {
+                } else {
                     println!("Not a legal move: {}", m);
                 }
-            },
-            &Command::UndoMove(m) => { pos.undo_move(m); },
+            }
+            &Command::UndoMove(m) => {
+                pos.undo_move(m);
+            }
             &Command::CalcNimstringValue => {
                 let (val, per_move) = nimstring::calc_value_with_moves(pos);
                 println!("Position value is {}", val);
@@ -61,7 +63,7 @@ impl <M: Copy + Display + Eq + Hash> Command<M> {
                 for &m in &moves {
                     println!("{} {}", m, per_move.get(m).unwrap());
                 }
-            },
+            }
             &Command::Evaluate => {
                 let (val, best_move) = eval::eval(pos);
                 if let Some(best_move) = best_move {
@@ -69,14 +71,18 @@ impl <M: Copy + Display + Eq + Hash> Command<M> {
                 } else {
                     println!("V(P) = {}", val);
                 }
-            },
-            &Command::PrintHelp => { print_help(pos); },
-            &Command::Quit => { println!("Bye bye!"); },
+            }
+            &Command::PrintHelp => {
+                print_help(pos);
+            }
+            &Command::Quit => {
+                println!("Bye bye!");
+            }
         }
     }
 }
 
-trait CLIPosition<M> : EvaluablePosition<M> + Display + Clone {
+trait CLIPosition<M>: EvaluablePosition<M> + Display + Clone {
     fn parse_move(&self, input: &str) -> Result<M, String>;
     // Tell the user how to express a move
     fn move_cmd_help(&self, verb: &str) -> String;
@@ -108,15 +114,16 @@ impl CLIPosition<CPosMove> for CompoundPosition {
     }
 
     fn sort_moves(self: &CompoundPosition, moves: &mut Vec<&CPosMove>) {
-        moves.sort_by(|a, b| a.part.cmp(&b.part).then(
-            a.m.x.cmp(&b.m.x)).then(
-                a.m.y.cmp(&b.m.y)).then(
-                    a.m.side.cmp(&b.m.side)));
+        moves.sort_by(|a, b| {
+            a.part.cmp(&b.part).then(a.m.x.cmp(&b.m.x)).then(a.m.y.cmp(&b.m.y)).then(a.m.side.cmp(&b.m.side))
+        });
     }
 }
 
 fn print_help<M, P>(pos: &P)
-where P: CLIPosition<M> {
+where
+    P: CLIPosition<M>,
+{
     println!("Available commands:");
     println!("{}", pos.move_cmd_help("make"));
     println!("u {}", pos.move_cmd_help("undo"));
@@ -144,17 +151,19 @@ fn parse_command<M, P: CLIPosition<M>>(input: &str, pos: &P) -> Result<Command<M
     if let Some(caps) = undo_move_re.captures(&input) {
         match pos.parse_move(&caps[1]) {
             Ok(m) => return Ok(Command::UndoMove(m)),
-            Err(e) => return Err(format!("Cannot extract move from [{}]: {}", input, e))
+            Err(e) => return Err(format!("Cannot extract move from [{}]: {}", input, e)),
         }
     }
     match pos.parse_move(&input) {
         Ok(m) => return Ok(Command::MakeMove(m)),
-        Err(e) => return Err(format!("Cannot extract move from [{}]: {}", input, e))
+        Err(e) => return Err(format!("Cannot extract move from [{}]: {}", input, e)),
     }
 }
 
 fn get_next_command<M, P>(pos: &P) -> Command<M>
-where P: CLIPosition<M> {
+where
+    P: CLIPosition<M>,
+{
     loop {
         let mut input = String::new();
         if let Err(error) = io::stdin().read_line(&mut input) {
@@ -173,7 +182,10 @@ where P: CLIPosition<M> {
 }
 
 fn main_loop_from<M, P>(pos: &mut P)
-where M: Copy + Display + Eq + Hash, P: CLIPosition<M> {
+where
+    M: Copy + Display + Eq + Hash,
+    P: CLIPosition<M>,
+{
     loop {
         println!("{}", pos);
         let command = get_next_command(pos);
@@ -200,19 +212,17 @@ pub fn main_loop_start(width: usize, height: usize) {
 // Execute a given file of commands (which must have the dimensions of the position on the first line)
 // and then enter the CLI main loop.
 pub fn main_loop_file(filename: &str) {
-    let f = File::open(filename).expect(
-        format!("Could not open file [{}]", filename).as_str());
+    let f = File::open(filename).expect(format!("Could not open file [{}]", filename).as_str());
     let reader = io::BufReader::new(f);
-    let mut pos = posfile::parse_reader(reader).expect(
-        format!("Could not read position from [{}]", filename).as_str());
+    let mut pos = posfile::parse_reader(reader).expect(format!("Could not read position from [{}]", filename).as_str());
     main_loop_from(&mut pos);
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::cli::*;
     use crate::examples::*;
     use crate::game::*;
-    use crate::cli::*;
 
     #[test]
     fn parse_make_move_cmd() {
@@ -224,7 +234,7 @@ mod tests {
         assert_eq!(Command::MakeMove(CPosMove::new(0, 3, 5, Side::Top)), parse_command("3 5 t", &pos).unwrap());
         assert_eq!(Command::MakeMove(CPosMove::new(0, 3, 5, Side::Top)), parse_command("3 5 Top", &pos).unwrap());
 
-        let pos = CompoundPosition::new(vec!(make_chain(5), make_chain(5)));
+        let pos = CompoundPosition::new(vec![make_chain(5), make_chain(5)]);
         assert_eq!(Command::MakeMove(CPosMove::new(1, 0, 1, Side::Left)), parse_command("1 0 1 l", &pos).unwrap());
         assert_eq!(Command::MakeMove(CPosMove::new(1, 0, 1, Side::Left)), parse_command("1 0 1 Left", &pos).unwrap());
     }
@@ -247,7 +257,7 @@ mod tests {
         assert_eq!(Command::UndoMove(CPosMove::new(0, 8, 6, Side::Left)), parse_command("u 8 6 l", &pos).unwrap());
         assert_eq!(Command::UndoMove(CPosMove::new(0, 8, 6, Side::Left)), parse_command("u 8 6 Left", &pos).unwrap());
 
-        let pos = CompoundPosition::new(vec!(make_chain(5), make_chain(5)));
+        let pos = CompoundPosition::new(vec![make_chain(5), make_chain(5)]);
         assert_eq!(Command::UndoMove(CPosMove::new(1, 3, 2, Side::Top)), parse_command("u 1 3 2 t", &pos).unwrap());
         assert_eq!(Command::UndoMove(CPosMove::new(1, 3, 2, Side::Top)), parse_command("u 1 3 2 Top", &pos).unwrap());
     }

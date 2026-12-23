@@ -16,22 +16,19 @@
     You should have received a copy of the GNU Affero General Public License
     along with Dots-and-Boxes Engine.  If not, see <http://www.gnu.org/licenses/>.
 */
-use crate::game::{Position, SimplePosition, CompoundPosition, Side, Move, CPosMove};
 use crate::cache::{self, Cache, CacheValue};
+use crate::game::{CPosMove, CompoundPosition, Move, Position, Side, SimplePosition};
 use crate::splitter::{self, SplittablePosition};
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::hash::Hash;
 use std::ops;
 
-#[derive(Clone)]
-#[derive(Copy)]
-#[derive(PartialEq)]
-#[derive(Debug)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Value {
     Nimber(usize),
-    Loony
+    Loony,
 }
 
 impl ops::Add for Value {
@@ -65,7 +62,7 @@ impl NimstringPosition<Move> for SimplePosition {
         for (x, y) in self.capturable_coins() {
             if let Some((neighbour_x, neighbour_y, side)) = connected_coin(self, x, y, Side::ALL) {
                 if self.valency(neighbour_x, neighbour_y) != 2 {
-                    continue
+                    continue;
                 }
                 // We have found a capturable coin attached to a coin of valency 2 (o-o-?).
                 // This means the position is loony unless there is a valency-1 coin
@@ -96,9 +93,14 @@ impl NimstringPosition<CPosMove> for CompoundPosition {
 }
 
 // If there is a coin connected to (x,y) on one of the given sides, return one such, else None.
-fn connected_coin(pos: &SimplePosition, x: usize, y: usize, sides: impl IntoIterator<Item = Side>) -> Option<(usize, usize, Side)> {
+fn connected_coin(
+    pos: &SimplePosition,
+    x: usize,
+    y: usize,
+    sides: impl IntoIterator<Item = Side>,
+) -> Option<(usize, usize, Side)> {
     for s in sides {
-        if pos.is_legal_move(Move{x: x, y: y, side: s}) {
+        if pos.is_legal_move(Move { x: x, y: y, side: s }) {
             if let Some((nx, ny)) = pos.offset(x, y, s) {
                 return Some((nx, ny, s));
             }
@@ -113,7 +115,10 @@ fn connected_coin(pos: &SimplePosition, x: usize, y: usize, sides: impl IntoIter
 // A capture is never a loony move but can return true here (e.g. capturing
 // the first coin of an open 3-chain).
 pub fn would_be_loony<M, P>(pos: &mut P, m: M) -> bool
-where M: Copy, P: NimstringPosition<M> {
+where
+    M: Copy,
+    P: NimstringPosition<M>,
+{
     pos.make_move(m);
     let result = pos.is_loony();
     pos.undo_move(m);
@@ -158,18 +163,21 @@ struct NimSearch<'a> {
 impl<'a> NimSearch<'a> {
     fn new(cache: &'a mut Cache<CachedValue>, max_new: usize) -> NimSearch<'a> {
         let limit = cache.added().saturating_add(max_new as u64);
-        NimSearch{ cache: cache, limit: limit, aborted: false }
+        NimSearch { cache: cache, limit: limit, aborted: false }
     }
 
     // Cache the value of a position, calculated since added_before values had been added
     fn insert(&mut self, key: u64, value: Value, added_before: u64) {
         let work = cache::work_class(self.cache.added() - added_before + 1);
-        self.cache.insert(key, CachedValue{ value: value, work: work });
+        self.cache.insert(key, CachedValue { value: value, work: work });
     }
 }
 
 fn calc_value<M, P>(pos: &mut P, search: &mut NimSearch) -> Value
-where M: Copy, P: NimstringPosition<M> {
+where
+    M: Copy,
+    P: NimstringPosition<M>,
+{
     // TODO: Optimise by iterating over a tighter set of moves than all legal moves
     if let Some(cached) = search.cache.get(pos.zhash()) {
         return cached.value;
@@ -191,7 +199,7 @@ where M: Copy, P: NimstringPosition<M> {
         if !search.aborted {
             search.insert(pos.zhash(), result, added_before);
         }
-        return result
+        return result;
     }
 
     // Try to split the position into independent parts which can be evaluated separately
@@ -228,9 +236,7 @@ where M: Copy, P: NimstringPosition<M> {
 }
 
 // The Nimstring value of one independent component of a position
-#[derive(Clone)]
-#[derive(Debug)]
-#[derive(PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ComponentValue {
     // Which part of the CompoundPosition the component is in
@@ -242,8 +248,7 @@ pub struct ComponentValue {
 
 // The Nimstring values of a position, of each legal move from it, and of each of its
 // independent components
-#[derive(Debug)]
-#[derive(PartialEq)]
+#[derive(Debug, PartialEq)]
 pub struct NimstringAnalysis<M: Hash + Eq> {
     pub value: Value,
     pub per_move: HashMap<M, Value>,
@@ -259,13 +264,13 @@ pub struct NimstringCalculator {
 
 impl NimstringCalculator {
     pub fn new() -> NimstringCalculator {
-        NimstringCalculator{ cache: Cache::unbounded() }
+        NimstringCalculator { cache: Cache::unbounded() }
     }
 
     // A calculator caching the values of at most max_cached positions (see
     // Evaluator::with_max_cached)
     pub fn with_max_cached(max_cached: usize) -> NimstringCalculator {
-        NimstringCalculator{ cache: Cache::new(max_cached) }
+        NimstringCalculator { cache: Cache::new(max_cached) }
     }
 
     // Number of positions whose values are cached
@@ -302,7 +307,10 @@ impl NimstringCalculator {
     // Calculate the Nimstring value of a position, along with the values attained
     // by each of the legal moves.
     pub fn value_with_moves<M, P>(&mut self, pos: &P) -> (Value, HashMap<M, Value>)
-    where M: Hash + Eq + Copy, P: NimstringPosition<M> + Clone {
+    where
+        M: Hash + Eq + Copy,
+        P: NimstringPosition<M> + Clone,
+    {
         let mut search = self.search(usize::MAX);
         value_with_moves(pos, &mut search)
     }
@@ -324,12 +332,19 @@ impl NimstringCalculator {
             return None;
         }
         let components = component_values_in(pos, &mut search);
-        if search.aborted { None } else { Some(NimstringAnalysis{ value: value, per_move: per_move, components: components }) }
+        if search.aborted {
+            None
+        } else {
+            Some(NimstringAnalysis { value: value, per_move: per_move, components: components })
+        }
     }
 }
 
 fn value_with_moves<M, P>(pos: &P, search: &mut NimSearch) -> (Value, HashMap<M, Value>)
-where M: Hash + Eq + Copy, P: NimstringPosition<M> + Clone {
+where
+    M: Hash + Eq + Copy,
+    P: NimstringPosition<M> + Clone,
+{
     let mut pos = pos.clone();
     let val = calc_value(&mut pos, search);
     let mut per_move = HashMap::new();
@@ -352,7 +367,7 @@ fn component_values_in(pos: &CompoundPosition, search: &mut NimSearch) -> Vec<Co
                 return result;
             }
             let value = calc_value(&mut fragment.position, search);
-            result.push(ComponentValue{ part: i, coins: fragment.coins, value: value });
+            result.push(ComponentValue { part: i, coins: fragment.coins, value: value });
         }
     }
     result
@@ -361,7 +376,10 @@ fn component_values_in(pos: &CompoundPosition, search: &mut NimSearch) -> Vec<Co
 // Calculate the Nimstring value of a position, along with the values attained
 // by each of the legal moves.
 pub fn calc_value_with_moves<M, P>(pos: &P) -> (Value, HashMap<M, Value>)
-where M: Hash + Eq + Copy, P: NimstringPosition<M> + Clone {
+where
+    M: Hash + Eq + Copy,
+    P: NimstringPosition<M> + Clone,
+{
     NimstringCalculator::new().value_with_moves(pos)
 }
 
@@ -373,9 +391,9 @@ pub fn component_values(pos: &CompoundPosition) -> Vec<ComponentValue> {
 
 #[cfg(test)]
 mod tests {
-    use crate::nimstring::*;
-    use crate::game::*;
     use crate::examples::*;
+    use crate::game::*;
+    use crate::nimstring::*;
 
     #[test]
     fn value_display() {
@@ -388,11 +406,11 @@ mod tests {
     #[test]
     fn min_excl() {
         assert_eq!(0, mex(HashSet::new()));
-        assert_eq!(0, mex([1,2,3].iter().cloned().collect()));
+        assert_eq!(0, mex([1, 2, 3].iter().cloned().collect()));
         assert_eq!(1, mex([0].iter().cloned().collect()));
-        assert_eq!(1, mex([0,2,3].iter().cloned().collect()));
-        assert_eq!(2, mex([0,1,3].iter().cloned().collect()));
-        assert_eq!(3, mex([0,1,2].iter().cloned().collect()));
+        assert_eq!(1, mex([0, 2, 3].iter().cloned().collect()));
+        assert_eq!(2, mex([0, 1, 3].iter().cloned().collect()));
+        assert_eq!(3, mex([0, 1, 2].iter().cloned().collect()));
     }
 
     #[test]
@@ -416,16 +434,16 @@ mod tests {
         let mut cache = Cache::unbounded();
         let mut search = NimSearch::new(&mut cache, usize::MAX);
         assert_eq!(Value::Nimber(0), calc_value(&mut pos, &mut search));
-        pos.make_move(Move{x: 0, y: 0, side: Side::Left});
+        pos.make_move(Move { x: 0, y: 0, side: Side::Left });
         assert!(pos.is_loony());
         assert_eq!(Value::Loony, calc_value(&mut pos, &mut search));
-        pos.make_move(Move{x: 1, y: 0, side: Side::Left});
+        pos.make_move(Move { x: 1, y: 0, side: Side::Left });
         assert!(pos.is_loony());
         assert_eq!(Value::Loony, calc_value(&mut pos, &mut search));
-        pos.make_move(Move{x: 2, y: 0, side: Side::Left});
+        pos.make_move(Move { x: 2, y: 0, side: Side::Left });
         assert!(!pos.is_loony());
         assert_eq!(Value::Nimber(0), calc_value(&mut pos, &mut search));
-        pos.make_move(Move{x: 2, y: 0, side: Side::Right});
+        pos.make_move(Move { x: 2, y: 0, side: Side::Right });
         assert!(!pos.is_loony());
         assert_eq!(Value::Nimber(0), calc_value(&mut pos, &mut search));
     }
@@ -433,8 +451,8 @@ mod tests {
     #[test]
     fn open_3loop_not_loony() {
         let mut pos = make_chain(3);
-        pos.make_move(Move{x: 0, y: 0, side: Side::Left});
-        pos.make_move(Move{x: 2, y: 0, side: Side::Right});
+        pos.make_move(Move { x: 0, y: 0, side: Side::Left });
+        pos.make_move(Move { x: 2, y: 0, side: Side::Right });
         assert_eq!(false, pos.is_loony());
         let (val, _) = calc_value_with_moves(&pos);
         assert_eq!(Value::Nimber(0), val);
@@ -443,19 +461,19 @@ mod tests {
     #[test]
     fn nonzero_value() {
         let mut pos = make_chain(7);
-        pos.undo_move(Move{x: 3, y: 0, side: Side::Top});
+        pos.undo_move(Move { x: 3, y: 0, side: Side::Top });
         let (val, per_move) = calc_value_with_moves(&pos);
         assert_eq!(Value::Nimber(1), val);
-        assert_eq!(&Value::Nimber(0), per_move.get(&Move{x: 3, y: 0, side: Side::Top}).unwrap());
+        assert_eq!(&Value::Nimber(0), per_move.get(&Move { x: 3, y: 0, side: Side::Top }).unwrap());
     }
 
     #[test]
     fn right_capture_detection() {
         let mut pos = make_chain(5);
-        pos.undo_move(Move{x: 3, y: 0, side: Side::Top});
+        pos.undo_move(Move { x: 3, y: 0, side: Side::Top });
         let (val, per_move) = calc_value_with_moves(&pos);
         assert_eq!(Value::Nimber(1), val);
-        assert_eq!(&Value::Nimber(0), per_move.get(&Move{x: 4, y: 0, side: Side::Right}).unwrap());
+        assert_eq!(&Value::Nimber(0), per_move.get(&Move { x: 4, y: 0, side: Side::Right }).unwrap());
     }
 
     #[test]
@@ -463,7 +481,7 @@ mod tests {
         let pos = p50_top();
         let (val, per_move) = calc_value_with_moves(&pos);
         assert_eq!(Value::Nimber(1), val);
-        assert_eq!(&Value::Nimber(0), per_move.get(&Move{x: 3, y: 0, side: Side::Top}).unwrap());
+        assert_eq!(&Value::Nimber(0), per_move.get(&Move { x: 3, y: 0, side: Side::Top }).unwrap());
     }
 
     #[test]
@@ -471,10 +489,15 @@ mod tests {
         let pos = p50_bottomleft();
         let (val, per_move) = calc_value_with_moves(&pos);
         assert_eq!(Value::Nimber(4), val);
-        assert_eq!(&Value::Nimber(3), per_move.get(&Move{x: 0, y: 1, side: Side::Left}).unwrap());
-        assert_eq!(&Value::Nimber(3), per_move.get(&Move{x: 0, y: 1, side: Side::Bottom}).unwrap());
-        assert_eq!(&Value::Nimber(3),
-                   per_move.get(&Move{x: 0, y: 1, side: Side::Right}).or(per_move.get(&Move{x: 0, y: 2, side: Side::Left})).unwrap());
+        assert_eq!(&Value::Nimber(3), per_move.get(&Move { x: 0, y: 1, side: Side::Left }).unwrap());
+        assert_eq!(&Value::Nimber(3), per_move.get(&Move { x: 0, y: 1, side: Side::Bottom }).unwrap());
+        assert_eq!(
+            &Value::Nimber(3),
+            per_move
+                .get(&Move { x: 0, y: 1, side: Side::Right })
+                .or(per_move.get(&Move { x: 0, y: 2, side: Side::Left }))
+                .unwrap()
+        );
     }
 
     #[test]
@@ -482,7 +505,7 @@ mod tests {
         let pos = p50_bottomright();
         let (val, per_move) = calc_value_with_moves(&pos);
         assert_eq!(Value::Nimber(2), val);
-        assert_eq!(&Value::Nimber(3), per_move.get(&Move{x: 0, y: 1, side: Side::Right}).unwrap());
+        assert_eq!(&Value::Nimber(3), per_move.get(&Move { x: 0, y: 1, side: Side::Right }).unwrap());
     }
 
     #[test]
@@ -490,64 +513,65 @@ mod tests {
         let pos = p50();
         let (val, per_move) = calc_value_with_moves(&pos);
         assert_eq!(Value::Nimber(7), val);
-        let zero_moves: Vec<&Move> = per_move.keys().filter(|m| &Value::Nimber(0) == per_move.get(m).unwrap()).collect();
+        let zero_moves: Vec<&Move> =
+            per_move.keys().filter(|m| &Value::Nimber(0) == per_move.get(m).unwrap()).collect();
         assert_eq!(3, zero_moves.len());
-        assert!(zero_moves.contains(&&Move{x: 0, y: 3, side: Side::Bottom}));
-        assert!(zero_moves.contains(&&Move{x: 0, y: 3, side: Side::Left}));
-        assert!(zero_moves.contains(&&Move{x: 0, y: 3, side: Side::Right}));
+        assert!(zero_moves.contains(&&Move { x: 0, y: 3, side: Side::Bottom }));
+        assert!(zero_moves.contains(&&Move { x: 0, y: 3, side: Side::Left }));
+        assert!(zero_moves.contains(&&Move { x: 0, y: 3, side: Side::Right }));
     }
 
     #[test]
     fn icelandic_value_2by2() {
-       let pos = icelandic_game(2, 2);
-       let (val, _per_move) = calc_value_with_moves(&pos);
-       assert_eq!(Value::Nimber(2), val);
+        let pos = icelandic_game(2, 2);
+        let (val, _per_move) = calc_value_with_moves(&pos);
+        assert_eq!(Value::Nimber(2), val);
     }
 
     #[test]
     fn ex6p1_value() {
-       let mut pos = ex6p2();
-       pos.make_move(Move{x: 1, y: 1, side: Side::Left}); // Same position but rotated
-       let (val, _per_move) = calc_value_with_moves(&pos);
-       assert_eq!(Value::Nimber(3), val);
+        let mut pos = ex6p2();
+        pos.make_move(Move { x: 1, y: 1, side: Side::Left }); // Same position but rotated
+        let (val, _per_move) = calc_value_with_moves(&pos);
+        assert_eq!(Value::Nimber(3), val);
     }
 
     #[test]
     fn ex6p2_value() {
-       let pos = ex6p2();
-       let (val, _per_move) = calc_value_with_moves(&pos);
-       assert_eq!(Value::Nimber(4), val);
+        let pos = ex6p2();
+        let (val, _per_move) = calc_value_with_moves(&pos);
+        assert_eq!(Value::Nimber(4), val);
     }
 
     #[test]
     fn ex7p2_value() {
-       let pos = ex7p2();
-       let (val, per_move) = calc_value_with_moves(&pos);
-       assert_eq!(Value::Nimber(6), val);
-       assert_eq!(&Value::Nimber(0), per_move.get(&Move{x: 4, y: 3, side: Side::Right}).unwrap());
+        let pos = ex7p2();
+        let (val, per_move) = calc_value_with_moves(&pos);
+        assert_eq!(Value::Nimber(6), val);
+        assert_eq!(&Value::Nimber(0), per_move.get(&Move { x: 4, y: 3, side: Side::Right }).unwrap());
     }
 
     #[test]
     fn conditional_looniness() {
         let mut pos = make_chain(5);
-        assert_eq!(true, would_be_loony(&mut pos, Move{x: 0, y: 0, side: Side::Left}));
-        pos.make_move(Move{x: 0, y: 0, side: Side::Left});
+        assert_eq!(true, would_be_loony(&mut pos, Move { x: 0, y: 0, side: Side::Left }));
+        pos.make_move(Move { x: 0, y: 0, side: Side::Left });
         assert_eq!(true, pos.is_loony());
-        assert_eq!(true, would_be_loony(&mut pos, Move{x: 1, y: 0, side: Side::Left}));
-        pos.make_move(Move{x: 1, y: 0, side: Side::Left});
+        assert_eq!(true, would_be_loony(&mut pos, Move { x: 1, y: 0, side: Side::Left }));
+        pos.make_move(Move { x: 1, y: 0, side: Side::Left });
         assert_eq!(true, pos.is_loony());
-        assert_eq!(true, would_be_loony(&mut pos, Move{x: 2, y: 0, side: Side::Left}));
-        pos.make_move(Move{x: 2, y: 0, side: Side::Left});
+        assert_eq!(true, would_be_loony(&mut pos, Move { x: 2, y: 0, side: Side::Left }));
+        pos.make_move(Move { x: 2, y: 0, side: Side::Left });
         assert_eq!(true, pos.is_loony());
-        assert_eq!(true, would_be_loony(&mut pos, Move{x: 3, y: 0, side: Side::Left}));
-        pos.make_move(Move{x: 3, y: 0, side: Side::Left});
+        assert_eq!(true, would_be_loony(&mut pos, Move { x: 3, y: 0, side: Side::Left }));
+        pos.make_move(Move { x: 3, y: 0, side: Side::Left });
         assert_eq!(true, pos.is_loony());
-        assert_eq!(false, would_be_loony(&mut pos, Move{x: 4, y: 0, side: Side::Left}));
-        assert_eq!(false, would_be_loony(&mut pos, Move{x: 4, y: 0, side: Side::Right}));
-        pos.make_move(Move{x: 4, y: 0, side: Side::Left});
+        assert_eq!(false, would_be_loony(&mut pos, Move { x: 4, y: 0, side: Side::Left }));
+        assert_eq!(false, would_be_loony(&mut pos, Move { x: 4, y: 0, side: Side::Right }));
+        pos.make_move(Move { x: 4, y: 0, side: Side::Left });
         assert_eq!(false, pos.is_loony());
-        assert_eq!(false, would_be_loony(&mut pos, Move{x: 4, y: 0, side: Side::Right}));
-        pos.make_move(Move{x: 4, y: 0, side: Side::Right});
+        assert_eq!(false, would_be_loony(&mut pos, Move { x: 4, y: 0, side: Side::Right }));
+        pos.make_move(Move { x: 4, y: 0, side: Side::Right });
         assert_eq!(true, pos.is_end_of_game());
         assert_eq!(false, pos.is_loony());
     }
@@ -557,7 +581,10 @@ mod tests {
         let pos = CompoundPosition::from_single(p50());
         let components = component_values(&pos);
         let mut values: Vec<Value> = components.iter().map(|c| c.value).collect();
-        values.sort_by_key(|v| match v { Value::Nimber(n) => *n, Value::Loony => usize::MAX });
+        values.sort_by_key(|v| match v {
+            Value::Nimber(n) => *n,
+            Value::Loony => usize::MAX,
+        });
         assert_eq!(vec![Value::Nimber(1), Value::Nimber(2), Value::Nimber(4)], values);
         assert!(components.iter().all(|c| c.part == 0));
         let total = components.iter().fold(Value::Nimber(0), |acc, c| acc + c.value);
@@ -566,12 +593,18 @@ mod tests {
 
     #[test]
     fn compound_component_values() {
-        let mut pos = CompoundPosition::new(vec!(make_chain(2), double_chain(3)));
+        let mut pos = CompoundPosition::new(vec![make_chain(2), double_chain(3)]);
         let components = component_values(&pos);
         assert_eq!(3, components.len());
-        assert_eq!(ComponentValue{ part: 0, coins: vec![(0, 0), (1, 0)], value: Value::Nimber(1) }, components[0]);
-        assert_eq!(ComponentValue{ part: 1, coins: vec![(0, 0), (1, 0), (2, 0)], value: Value::Nimber(0) }, components[1]);
-        assert_eq!(ComponentValue{ part: 1, coins: vec![(0, 1), (1, 1), (2, 1)], value: Value::Nimber(0) }, components[2]);
+        assert_eq!(ComponentValue { part: 0, coins: vec![(0, 0), (1, 0)], value: Value::Nimber(1) }, components[0]);
+        assert_eq!(
+            ComponentValue { part: 1, coins: vec![(0, 0), (1, 0), (2, 0)], value: Value::Nimber(0) },
+            components[1]
+        );
+        assert_eq!(
+            ComponentValue { part: 1, coins: vec![(0, 1), (1, 1), (2, 1)], value: Value::Nimber(0) },
+            components[2]
+        );
 
         // Opening a chain makes just that component loony
         pos.make_move(CPosMove::new(1, 0, 1, Side::Left));
@@ -596,7 +629,8 @@ mod tests {
     fn limited_analysis_after_aborts_matches_fresh() {
         // Giving up partway through many positions never leaves wrong values cached
         let mut calculator = NimstringCalculator::new();
-        let positions = vec!(p50(), p50_top(), ex3p1(), ex3p12(), ex6p2(), ex7p2(), icelandic_game(2, 2), double_chain(4));
+        let positions =
+            vec![p50(), p50_top(), ex3p1(), ex3p12(), ex6p2(), ex7p2(), icelandic_game(2, 2), double_chain(4)];
         for (i, pos) in positions.iter().enumerate() {
             let pos = CompoundPosition::from_single(pos.clone());
             let _ = calculator.analysis_limited(&pos, i * 3);
@@ -610,7 +644,8 @@ mod tests {
     fn bounded_calculator_matches_fresh() {
         // A calculator caching far fewer positions than it needs still gives the right values
         let mut calculator = NimstringCalculator::with_max_cached(20);
-        let positions = vec!(p50(), p50_top(), ex3p1(), ex3p12(), ex6p2(), ex7p2(), icelandic_game(2, 2), double_chain(4));
+        let positions =
+            vec![p50(), p50_top(), ex3p1(), ex3p12(), ex6p2(), ex7p2(), icelandic_game(2, 2), double_chain(4)];
         for pos in positions {
             let pos = CompoundPosition::from_single(pos);
             let full = calculator.analysis_limited(&pos, usize::MAX).unwrap();
@@ -621,12 +656,15 @@ mod tests {
         assert!(calculator.positions_calculated() > 20);
         // Each position calculated is either still cached or has been forgotten
         assert_eq!(20, calculator.max_cached());
-        assert_eq!(calculator.positions_calculated(), calculator.cached_positions() as u64 + calculator.positions_forgotten());
+        assert_eq!(
+            calculator.positions_calculated(),
+            calculator.cached_positions() as u64 + calculator.positions_forgotten()
+        );
     }
 
     #[test]
     fn compound_values() {
-        let mut pos = CompoundPosition::new(vec!(make_chain(5), make_chain(5)));
+        let mut pos = CompoundPosition::new(vec![make_chain(5), make_chain(5)]);
         assert_eq!(false, pos.is_loony());
         let (val, _per_move) = calc_value_with_moves(&pos);
         assert_eq!(Value::Nimber(0), val);

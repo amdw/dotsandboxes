@@ -16,11 +16,11 @@
     You should have received a copy of the GNU Affero General Public License
     along with Dots-and-Boxes Engine.  If not, see <http://www.gnu.org/licenses/>.
 */
+pub mod cache;
+pub mod cli;
+pub mod eval;
+pub mod examples;
 pub mod game;
 pub mod nimstring;
-pub mod cli;
-pub mod splitter;
-pub mod examples;
-pub mod eval;
-pub mod cache;
 pub mod posfile;
+pub mod splitter;

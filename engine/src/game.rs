@@ -16,21 +16,17 @@
     You should have received a copy of the GNU Affero General Public License
     along with Dots-and-Boxes Engine.  If not, see <http://www.gnu.org/licenses/>.
 */
-use rand::{RngExt, SeedableRng};
 use rand::rngs::StdRng;
+use rand::{RngExt, SeedableRng};
 use std::fmt;
 
-#[derive(Clone)]
-#[derive(Copy)]
-#[derive(Eq)]
-#[derive(Hash)]
-#[derive(PartialEq)]
-#[derive(PartialOrd)]
-#[derive(Ord)]
-#[derive(Debug)]
+#[derive(Clone, Copy, Eq, Hash, PartialEq, PartialOrd, Ord, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Side {
-    Top, Bottom, Left, Right
+    Top,
+    Bottom,
+    Left,
+    Right,
 }
 
 impl Side {
@@ -61,9 +57,7 @@ impl fmt::Display for Side {
     }
 }
 
-#[derive(Clone)]
-#[derive(Copy)]
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MoveOutcome {
     pub coins_captured: usize,
@@ -71,12 +65,7 @@ pub struct MoveOutcome {
     pub end_of_game: bool,
 }
 
-#[derive(Clone)]
-#[derive(Copy)]
-#[derive(Eq)]
-#[derive(Hash)]
-#[derive(PartialEq)]
-#[derive(Debug)]
+#[derive(Clone, Copy, Eq, Hash, PartialEq, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Move {
     pub x: usize,
@@ -86,7 +75,7 @@ pub struct Move {
 
 impl Move {
     pub fn new(x: usize, y: usize, side: Side) -> Move {
-        Move{x: x, y: y, side: side}
+        Move { x: x, y: y, side: side }
     }
 }
 
@@ -157,10 +146,7 @@ pub trait Position<M> {
 //   of square (x, y), for x in 0..=width (x == width is the right edge)
 // A value of true means the string is still present, i.e. the line has not yet
 // been drawn.
-#[derive(Clone)]
-#[derive(Debug)]
-#[derive(PartialEq)]
-#[derive(Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SimplePositionData {
     pub width: usize,
@@ -170,10 +156,7 @@ pub struct SimplePositionData {
 }
 
 // Plain-data description of a CompoundPosition: see SimplePositionData.
-#[derive(Clone)]
-#[derive(Debug)]
-#[derive(PartialEq)]
-#[derive(Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CompoundPositionData {
     pub parts: Vec<SimplePositionData>,
@@ -312,10 +295,12 @@ impl SimplePosition {
         SimplePositionData {
             width: width,
             height: height,
-            h_strings: (0..=height).map(
-                |y| (0..width).map(|x| self.is_legal_move(h_line_move(x, y))).collect()).collect(),
-            v_strings: (0..height).map(
-                |y| (0..=width).map(|x| self.is_legal_move(v_line_move(x, y))).collect()).collect(),
+            h_strings: (0..=height)
+                .map(|y| (0..width).map(|x| self.is_legal_move(h_line_move(x, y))).collect())
+                .collect(),
+            v_strings: (0..height)
+                .map(|y| (0..=width).map(|x| self.is_legal_move(v_line_move(x, y))).collect())
+                .collect(),
         }
     }
 
@@ -343,7 +328,7 @@ impl SimplePosition {
 
     // Indicate whether a given square has been captured.
     pub fn is_captured(self: &SimplePosition, x: usize, y: usize) -> bool {
-        Side::ALL.iter().all(|&s| !self.is_legal_move(Move{x: x, y: y, side: s}))
+        Side::ALL.iter().all(|&s| !self.is_legal_move(Move { x: x, y: y, side: s }))
     }
 
     // Index of coin (x, y) in per-coin arrays such as the valencies
@@ -361,13 +346,13 @@ impl SimplePosition {
     pub fn offset(self: &SimplePosition, x: usize, y: usize, s: Side) -> Option<(usize, usize)> {
         match (x, y, s) {
             (0, _, Side::Left) => None,
-            (x, _, Side::Right) if x == self.width()-1 => None,
+            (x, _, Side::Right) if x == self.width() - 1 => None,
             (_, 0, Side::Top) => None,
-            (_, y, Side::Bottom) if y == self.height()-1 => None,
-            (x, y, Side::Left) => Some((x-1, y)),
-            (x, y, Side::Right) => Some((x+1, y)),
-            (x, y, Side::Top) => Some((x, y-1)),
-            (x, y, Side::Bottom) => Some((x, y+1)),
+            (_, y, Side::Bottom) if y == self.height() - 1 => None,
+            (x, y, Side::Left) => Some((x - 1, y)),
+            (x, y, Side::Right) => Some((x + 1, y)),
+            (x, y, Side::Top) => Some((x, y - 1)),
+            (x, y, Side::Bottom) => Some((x, y + 1)),
         }
     }
 
@@ -388,7 +373,11 @@ impl SimplePosition {
     fn change_valency(self: &mut SimplePosition, coin_index: usize, gained: bool) {
         let v = &mut self.valencies[coin_index];
         let before = *v;
-        if gained { *v += 1 } else { *v -= 1 }
+        if gained {
+            *v += 1
+        } else {
+            *v -= 1
+        }
         let after = *v;
         self.uncaptured = self.uncaptured + (before == 0) as u32 - (after == 0) as u32;
         if (before == 1) != (after == 1) {
@@ -412,8 +401,8 @@ impl SimplePosition {
             bits &= bits - 1;
             Some(coin_index)
         });
-        let from_valencies = (if coins > 64 { 0..coins } else { 0..0 })
-            .filter(move |&coin_index| self.valencies[coin_index] == 1);
+        let from_valencies =
+            (if coins > 64 { 0..coins } else { 0..0 }).filter(move |&coin_index| self.valencies[coin_index] == 1);
         from_bits.chain(from_valencies).map(move |coin_index| (coin_index / self.height, coin_index % self.height))
     }
 
@@ -423,9 +412,11 @@ impl SimplePosition {
     // them is a distinct move.
     fn is_later_ground_string(self: &SimplePosition, m: Move) -> bool {
         let is_ground = |s| self.offset(m.x, m.y, s).is_none();
-        is_ground(m.side) && Side::ALL.into_iter()
-            .take_while(|&s| s != m.side)
-            .any(|s| is_ground(s) && self.is_legal_move(Move{x: m.x, y: m.y, side: s}))
+        is_ground(m.side)
+            && Side::ALL
+                .into_iter()
+                .take_while(|&s| s != m.side)
+                .any(|s| is_ground(s) && self.is_legal_move(Move { x: m.x, y: m.y, side: s }))
     }
 
     fn legal_move_count(self: &SimplePosition) -> usize {
@@ -461,8 +452,9 @@ impl Position<Move> for SimplePosition {
     fn captures(self: &SimplePosition) -> Vec<Move> {
         let mut result = Vec::with_capacity(self.capturable as usize);
         for (x, y) in self.capturable_coins() {
-            let side = Side::ALL.into_iter()
-                .find(|&s| self.is_legal_move(Move{x: x, y: y, side: s}))
+            let side = Side::ALL
+                .into_iter()
+                .find(|&s| self.is_legal_move(Move { x: x, y: y, side: s }))
                 .expect("Coin of valency 1 should have a string");
             // A string to another capturable coin is listed from the first of the two
             if let Some((nx, ny)) = self.offset(x, y, side) {
@@ -470,7 +462,7 @@ impl Position<Move> for SimplePosition {
                     continue;
                 }
             }
-            result.push(Move{x: x, y: y, side: side});
+            result.push(Move { x: x, y: y, side: side });
         }
         result
     }
@@ -489,11 +481,7 @@ impl Position<Move> for SimplePosition {
         self.set_string_value(m, false);
         let end_of_game = self.is_end_of_game();
         self.zhash.toggle_element(self.edge_index(m));
-        MoveOutcome {
-            coins_captured: captures,
-            end_of_turn: captures == 0 || end_of_game,
-            end_of_game: end_of_game,
-        }
+        MoveOutcome { coins_captured: captures, end_of_turn: captures == 0 || end_of_game, end_of_game: end_of_game }
     }
 
     fn undo_move(self: &mut SimplePosition, m: Move) {
@@ -512,17 +500,21 @@ impl Position<Move> for SimplePosition {
 
     fn legal_moves(self: &SimplePosition) -> Vec<Move> {
         let mut result: Vec<Move> = Vec::with_capacity(self.legal_move_count());
-        let mut push_if_legal = |m| if self.is_legal_move(m) { result.push(m) };
+        let mut push_if_legal = |m| {
+            if self.is_legal_move(m) {
+                result.push(m)
+            }
+        };
         for x in 0..self.width() {
-            push_if_legal(Move{ x: x, y: 0, side: Side::Top });
+            push_if_legal(Move { x: x, y: 0, side: Side::Top });
         }
         for y in 0..self.height() {
-            push_if_legal(Move{ x: 0, y: y, side: Side::Left });
+            push_if_legal(Move { x: 0, y: y, side: Side::Left });
         }
         for x in 0..self.width() {
             for y in 0..self.height() {
-                push_if_legal(Move{ x: x, y: y, side: Side::Bottom });
-                push_if_legal(Move{ x: x, y: y, side: Side::Right });
+                push_if_legal(Move { x: x, y: y, side: Side::Bottom });
+                push_if_legal(Move { x: x, y: y, side: Side::Right });
             }
         }
         result
@@ -537,11 +529,9 @@ impl Position<Move> for SimplePosition {
     fn moves_equivalent(self: &SimplePosition, move1: Move, move2: Move) -> bool {
         if move1 == move2 {
             true
-        }
-        else if let Some((n1x, n1y)) = self.offset(move1.x, move1.y, move1.side) {
+        } else if let Some((n1x, n1y)) = self.offset(move1.x, move1.y, move1.side) {
             move2.x == n1x && move2.y == n1y && move2.side == move1.side.opposite()
-        }
-        else {
+        } else {
             false
         }
     }
@@ -565,7 +555,7 @@ impl Position<Move> for SimplePosition {
     }
 
     fn from_canonical_move(self: &SimplePosition, m: u32) -> Option<Move> {
-        let image = Move{ x: (m >> 16) as usize, y: ((m >> 2) & 0x3fff) as usize, side: Side::ALL[(m & 3) as usize] };
+        let image = Move { x: (m >> 16) as usize, y: ((m >> 2) & 0x3fff) as usize, side: Side::ALL[(m & 3) as usize] };
         if image.x >= self.width || image.y >= self.height {
             return None;
         }
@@ -584,8 +574,8 @@ impl PartialEq for SimplePosition {
         for x in 0..self.width() {
             for y in 0..self.height() {
                 for s in Side::ALL {
-                    let legal_here = self.is_legal_move(Move{x: x, y: y, side: s});
-                    let legal_there = other.is_legal_move(Move{x: x, y: y, side: s});
+                    let legal_here = self.is_legal_move(Move { x: x, y: y, side: s });
+                    let legal_there = other.is_legal_move(Move { x: x, y: y, side: s });
                     if legal_here != legal_there {
                         return false;
                     }
@@ -605,7 +595,7 @@ impl fmt::Display for SimplePosition {
             write!(f, " {}", i % 10)?;
         }
         write!(f, "\n  ")?;
-        let present = |x, y, side| self.is_legal_move(Move{x: x, y: y, side: side});
+        let present = |x, y, side| self.is_legal_move(Move { x: x, y: y, side: side });
         for i in 0..self.width() {
             write!(f, "+{}", if present(i, 0, Side::Top) { " " } else { "-" })?;
         }
@@ -658,11 +648,19 @@ fn transform_move(width: usize, height: usize, symmetry: usize, m: Move) -> Move
     let mut m = m;
     if symmetry & 1 != 0 {
         m.x = width - 1 - m.x;
-        m.side = match m.side { Side::Left => Side::Right, Side::Right => Side::Left, s => s };
+        m.side = match m.side {
+            Side::Left => Side::Right,
+            Side::Right => Side::Left,
+            s => s,
+        };
     }
     if symmetry & 2 != 0 {
         m.y = height - 1 - m.y;
-        m.side = match m.side { Side::Top => Side::Bottom, Side::Bottom => Side::Top, s => s };
+        m.side = match m.side {
+            Side::Top => Side::Bottom,
+            Side::Bottom => Side::Top,
+            s => s,
+        };
     }
     if symmetry & 4 != 0 {
         m = transpose_move(m);
@@ -685,7 +683,7 @@ fn transpose_move(m: Move) -> Move {
         Side::Bottom => Side::Right,
         Side::Right => Side::Bottom,
     };
-    Move{ x: m.y, y: m.x, side: side }
+    Move { x: m.y, y: m.x, side: side }
 }
 
 // Struct to encapsulate Zobrist hash for positions
@@ -739,11 +737,7 @@ impl ZHash {
             strings[idx(0, y, Side::Left)] = r.random();
         }
 
-        ZHash{
-            current_val: r.random(),
-            strings: strings.into_boxed_slice(),
-            images: None,
-        }
+        ZHash { current_val: r.random(), strings: strings.into_boxed_slice(), images: None }
     }
 
     // Toggle the element for each string which has been cut (is false) in a position's
@@ -772,19 +766,17 @@ impl ZHash {
                     let m = Move::new(x, y, side);
                     for symmetry in 1..symmetries {
                         let image = transform_move(width, height, symmetry, m);
-                        strings[edge_index(width, height, m) * others + symmetry - 1] = self.strings[edge_index(width, height, image)];
+                        strings[edge_index(width, height, m) * others + symmetry - 1] =
+                            self.strings[edge_index(width, height, image)];
                     }
                 }
             }
         }
         // The hash of the position with no strings cut, from which to find its images'
-        let initial_val = present.iter().zip(&self.strings).filter(|&(&p, _)| !p)
-            .fold(self.current_val, |acc, (_, &v)| acc ^ v);
-        let mut images = ImageHashes{
-            current_vals: [initial_val; MAX_SYMMETRIES - 1],
-            strings: strings,
-            symmetries: symmetries,
-        };
+        let initial_val =
+            present.iter().zip(&self.strings).filter(|&(&p, _)| !p).fold(self.current_val, |acc, (_, &v)| acc ^ v);
+        let mut images =
+            ImageHashes { current_vals: [initial_val; MAX_SYMMETRIES - 1], strings: strings, symmetries: symmetries };
         for (edge_index, _) in present.iter().enumerate().filter(|&(_, &p)| !p) {
             images.toggle_element(edge_index);
         }
@@ -852,12 +844,7 @@ pub struct CompoundPosition {
     pub(crate) parts: Vec<SimplePosition>,
 }
 
-#[derive(Clone)]
-#[derive(Copy)]
-#[derive(Debug)]
-#[derive(PartialEq)]
-#[derive(Eq)]
-#[derive(Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CPosMove {
     pub part: usize,
@@ -866,7 +853,7 @@ pub struct CPosMove {
 
 impl CPosMove {
     pub fn new(part: usize, x: usize, y: usize, side: Side) -> CPosMove {
-        CPosMove{ part: part, m: Move{ x: x, y: y, side: side }}
+        CPosMove { part: part, m: Move { x: x, y: y, side: side } }
     }
 }
 
@@ -882,11 +869,11 @@ impl CompoundPosition {
         for idx in 0..parts.len() {
             parts[idx].reset_zhash(idx);
         }
-        CompoundPosition{ parts: parts }
+        CompoundPosition { parts: parts }
     }
 
     pub fn from_single(pos: SimplePosition) -> CompoundPosition {
-        CompoundPosition{ parts: vec!(pos) }
+        CompoundPosition { parts: vec![pos] }
     }
 
     pub fn parts(self: &CompoundPosition) -> &[SimplePosition] {
@@ -898,31 +885,30 @@ impl CompoundPosition {
         if data.parts.is_empty() {
             return Err("A position must have at least one part".to_string());
         }
-        let parts = data.parts.iter().enumerate().map(
-            |(i, p)| SimplePosition::from_data(p).map_err(|e| format!("Part {}: {}", i, e))
-        ).collect::<Result<Vec<SimplePosition>, String>>()?;
+        let parts = data
+            .parts
+            .iter()
+            .enumerate()
+            .map(|(i, p)| SimplePosition::from_data(p).map_err(|e| format!("Part {}: {}", i, e)))
+            .collect::<Result<Vec<SimplePosition>, String>>()?;
         Ok(CompoundPosition::new(parts))
     }
 
     // Describe this position as plain data.
     pub fn to_data(self: &CompoundPosition) -> CompoundPositionData {
-        CompoundPositionData{ parts: self.parts.iter().map(|p| p.to_data()).collect() }
+        CompoundPositionData { parts: self.parts.iter().map(|p| p.to_data()).collect() }
     }
 
     // Express a move in the canonical form used by legal_moves():
     // see SimplePosition::normalise_move.
     pub fn normalise_move(self: &CompoundPosition, m: CPosMove) -> Option<CPosMove> {
-        self.parts.get(m.part).and_then(|p| p.normalise_move(m.m)).map(|nm| CPosMove{ part: m.part, m: nm })
+        self.parts.get(m.part).and_then(|p| p.normalise_move(m.m)).map(|nm| CPosMove { part: m.part, m: nm })
     }
 }
 
 impl Position<CPosMove> for CompoundPosition {
     fn is_legal_move(self: &CompoundPosition, m: CPosMove) -> bool {
-        if let Some(p) = self.parts.get(m.part) {
-            p.is_legal_move(m.m)
-        } else {
-            false
-        }
+        if let Some(p) = self.parts.get(m.part) { p.is_legal_move(m.m) } else { false }
     }
 
     fn would_capture(self: &CompoundPosition, m: CPosMove) -> usize {
@@ -930,8 +916,10 @@ impl Position<CPosMove> for CompoundPosition {
     }
 
     fn captures(self: &CompoundPosition) -> Vec<CPosMove> {
-        self.parts.iter().enumerate()
-            .flat_map(|(i, p)| p.captures().into_iter().map(move |m| CPosMove{ part: i, m: m }))
+        self.parts
+            .iter()
+            .enumerate()
+            .flat_map(|(i, p)| p.captures().into_iter().map(move |m| CPosMove { part: i, m: m }))
             .collect()
     }
 
@@ -968,15 +956,17 @@ impl Position<CPosMove> for CompoundPosition {
         let mut result: Vec<CPosMove> = Vec::with_capacity(sub_moves.iter().map(|ms| ms.len()).sum());
         for (i, moves) in sub_moves.iter().enumerate() {
             for &m in moves.iter() {
-                result.push(CPosMove{ part: i, m: m });
+                result.push(CPosMove { part: i, m: m });
             }
         }
         result
     }
 
     fn distinct_moves(self: &CompoundPosition) -> Vec<CPosMove> {
-        self.parts.iter().enumerate()
-            .flat_map(|(i, p)| p.distinct_moves().into_iter().map(move |m| CPosMove{ part: i, m: m }))
+        self.parts
+            .iter()
+            .enumerate()
+            .flat_map(|(i, p)| p.distinct_moves().into_iter().map(move |m| CPosMove { part: i, m: m }))
             .collect()
     }
 
@@ -1011,7 +1001,7 @@ impl Position<CPosMove> for CompoundPosition {
     fn from_canonical_move(self: &CompoundPosition, m: u32) -> Option<CPosMove> {
         let part = (m >> 24) as usize;
         let part_move = self.parts.get(part)?.from_canonical_move(m & 0xffffff)?;
-        Some(CPosMove{ part: part, m: part_move })
+        Some(CPosMove { part: part, m: part_move })
     }
 }
 
@@ -1044,16 +1034,21 @@ impl fmt::Display for CompoundPosition {
 
 #[cfg(test)]
 mod tests {
-    use crate::game::*;
     use crate::examples::*;
+    use crate::game::*;
     use std::collections::HashSet;
 
     // Count captured coins directly, independently of would_capture
     fn count_captured(pos: &CompoundPosition) -> usize {
-        pos.parts.iter().map(|p| {
-            (0..p.width()).flat_map(|x| (0..p.height()).map(move |y| (x, y)))
-                .filter(|&(x, y)| p.is_captured(x, y)).count()
-        }).sum()
+        pos.parts
+            .iter()
+            .map(|p| {
+                (0..p.width())
+                    .flat_map(|x| (0..p.height()).map(move |y| (x, y)))
+                    .filter(|&(x, y)| p.is_captured(x, y))
+                    .count()
+            })
+            .sum()
     }
 
     #[test]
@@ -1061,55 +1056,55 @@ mod tests {
         let mut pos = SimplePosition::new_game(3, 3);
         for i in 0..3 {
             for j in 0..3 {
-                assert_eq!(true, pos.is_legal_move(Move{x: i, y: j, side: Side::Left}));
-                assert_eq!(true, pos.is_legal_move(Move{x: i, y: j, side: Side::Right}));
-                assert_eq!(true, pos.is_legal_move(Move{x: i, y: j, side: Side::Bottom}));
-                assert_eq!(true, pos.is_legal_move(Move{x: i, y: j, side: Side::Top}));
+                assert_eq!(true, pos.is_legal_move(Move { x: i, y: j, side: Side::Left }));
+                assert_eq!(true, pos.is_legal_move(Move { x: i, y: j, side: Side::Right }));
+                assert_eq!(true, pos.is_legal_move(Move { x: i, y: j, side: Side::Bottom }));
+                assert_eq!(true, pos.is_legal_move(Move { x: i, y: j, side: Side::Top }));
                 assert_eq!(4, pos.valency(i, j));
             }
         }
         // Out of bounds
-        assert_eq!(false, pos.is_legal_move(Move{x: 2, y: 3, side: Side::Left}));
-        assert_eq!(false, pos.is_legal_move(Move{x: 3, y: 2, side: Side::Left}));
+        assert_eq!(false, pos.is_legal_move(Move { x: 2, y: 3, side: Side::Left }));
+        assert_eq!(false, pos.is_legal_move(Move { x: 3, y: 2, side: Side::Left }));
 
-        let outcome = pos.make_move(Move{x: 1, y: 1, side: Side::Right});
+        let outcome = pos.make_move(Move { x: 1, y: 1, side: Side::Right });
         assert_eq!(0, outcome.coins_captured);
         assert_eq!(true, outcome.end_of_turn);
         assert_eq!(false, outcome.end_of_game);
-        assert_eq!(false, pos.is_legal_move(Move{x: 1, y: 1, side: Side::Right}));
-        assert_eq!(false, pos.is_legal_move(Move{x: 2, y: 1, side: Side::Left}));
+        assert_eq!(false, pos.is_legal_move(Move { x: 1, y: 1, side: Side::Right }));
+        assert_eq!(false, pos.is_legal_move(Move { x: 2, y: 1, side: Side::Left }));
         assert_eq!(false, pos.is_captured(1, 1));
         assert_eq!(3, pos.valency(1, 1));
         assert_eq!(3, pos.valency(2, 1));
 
-        let outcome = pos.make_move(Move{x: 1, y: 1, side: Side::Bottom});
+        let outcome = pos.make_move(Move { x: 1, y: 1, side: Side::Bottom });
         assert_eq!(0, outcome.coins_captured);
         assert_eq!(true, outcome.end_of_turn);
         assert_eq!(false, outcome.end_of_game);
-        assert_eq!(false, pos.is_legal_move(Move{x: 1, y: 1, side: Side::Bottom}));
-        assert_eq!(false, pos.is_legal_move(Move{x: 1, y: 2, side: Side::Top}));
+        assert_eq!(false, pos.is_legal_move(Move { x: 1, y: 1, side: Side::Bottom }));
+        assert_eq!(false, pos.is_legal_move(Move { x: 1, y: 2, side: Side::Top }));
         assert_eq!(false, pos.is_captured(1, 1));
         assert_eq!(2, pos.valency(1, 1));
         assert_eq!(3, pos.valency(1, 2));
 
-        assert_eq!(0, pos.would_capture(Move{x: 1, y: 1, side: Side::Left}));
-        let outcome = pos.make_move(Move{x: 1, y: 1, side: Side::Left});
+        assert_eq!(0, pos.would_capture(Move { x: 1, y: 1, side: Side::Left }));
+        let outcome = pos.make_move(Move { x: 1, y: 1, side: Side::Left });
         assert_eq!(0, outcome.coins_captured);
         assert_eq!(true, outcome.end_of_turn);
         assert_eq!(false, outcome.end_of_game);
-        assert_eq!(false, pos.is_legal_move(Move{x: 1, y: 1, side: Side::Left}));
-        assert_eq!(false, pos.is_legal_move(Move{x: 0, y: 1, side: Side::Right}));
+        assert_eq!(false, pos.is_legal_move(Move { x: 1, y: 1, side: Side::Left }));
+        assert_eq!(false, pos.is_legal_move(Move { x: 0, y: 1, side: Side::Right }));
         assert_eq!(false, pos.is_captured(1, 1));
         assert_eq!(1, pos.valency(1, 1));
         assert_eq!(3, pos.valency(0, 1));
 
-        assert_eq!(1, pos.would_capture(Move{x: 1, y: 1, side: Side::Top}));
-        let outcome = pos.make_move(Move{x: 1, y: 1, side: Side::Top});
+        assert_eq!(1, pos.would_capture(Move { x: 1, y: 1, side: Side::Top }));
+        let outcome = pos.make_move(Move { x: 1, y: 1, side: Side::Top });
         assert_eq!(1, outcome.coins_captured);
         assert_eq!(false, outcome.end_of_turn);
         assert_eq!(false, outcome.end_of_game);
-        assert_eq!(false, pos.is_legal_move(Move{x: 1, y: 1, side: Side::Top}));
-        assert_eq!(false, pos.is_legal_move(Move{x: 1, y: 0, side: Side::Bottom}));
+        assert_eq!(false, pos.is_legal_move(Move { x: 1, y: 1, side: Side::Top }));
+        assert_eq!(false, pos.is_legal_move(Move { x: 1, y: 0, side: Side::Bottom }));
         assert_eq!(true, pos.is_captured(1, 1));
         assert_eq!(0, pos.valency(1, 1));
         assert_eq!(3, pos.valency(1, 0));
@@ -1123,7 +1118,7 @@ mod tests {
         for &(x, y) in [(0, 0), (0, 2), (2, 0), (2, 2)].iter() {
             let mut sides_captured = 0;
             for s in Side::ALL {
-                let m = Move{x: x, y: y, side: s};
+                let m = Move { x: x, y: y, side: s };
                 assert_eq!(true, pos.is_legal_move(m));
                 let outcome = pos.make_move(m);
                 assert_eq!(false, pos.is_legal_move(m));
@@ -1143,12 +1138,12 @@ mod tests {
         assert_eq!(2, pos.width());
         assert_eq!(1, pos.height());
         let moves = [
-            Move{x: 0, y: 0, side: Side::Top},
-            Move{x: 0, y: 0, side: Side::Bottom},
-            Move{x: 1, y: 0, side: Side::Top},
-            Move{x: 1, y: 0, side: Side::Bottom},
-            Move{x: 0, y: 0, side: Side::Left},
-            Move{x: 1, y: 0, side: Side::Right},
+            Move { x: 0, y: 0, side: Side::Top },
+            Move { x: 0, y: 0, side: Side::Bottom },
+            Move { x: 1, y: 0, side: Side::Top },
+            Move { x: 1, y: 0, side: Side::Bottom },
+            Move { x: 0, y: 0, side: Side::Left },
+            Move { x: 1, y: 0, side: Side::Right },
         ];
         for &m in moves.iter() {
             assert_eq!(true, pos.is_legal_move(m));
@@ -1160,7 +1155,7 @@ mod tests {
             assert_eq!(false, outcome.end_of_game);
             assert_eq!(false, pos.is_end_of_game());
         }
-        let dc = Move{x: 0, y: 0, side: Side::Right};
+        let dc = Move { x: 0, y: 0, side: Side::Right };
         assert_eq!(true, pos.is_legal_move(dc));
         assert_eq!(2, pos.would_capture(dc));
         let outcome = pos.make_move(dc);
@@ -1174,15 +1169,15 @@ mod tests {
     #[test]
     fn undo() {
         let mut pos = SimplePosition::new_game(3, 3);
-        let t = Move{x: 1, y: 1, side: Side::Top};
+        let t = Move { x: 1, y: 1, side: Side::Top };
         pos.make_move(t);
-        pos.make_move(Move{x: 1, y: 1, side: Side::Left});
+        pos.make_move(Move { x: 1, y: 1, side: Side::Left });
         pos.undo_move(t);
-        pos.undo_move(Move{x: 0, y: 1, side: Side::Right});
+        pos.undo_move(Move { x: 0, y: 1, side: Side::Right });
         for i in 0..2 {
             for j in 0..2 {
                 for s in Side::ALL {
-                    assert_eq!(true, pos.is_legal_move(Move{x: i, y: j, side: s}));
+                    assert_eq!(true, pos.is_legal_move(Move { x: i, y: j, side: s }));
                 }
             }
         }
@@ -1190,26 +1185,28 @@ mod tests {
 
     #[test]
     fn move_display() {
-        assert_eq!("(0, 0) Top", format!("{}", Move{x: 0, y: 0, side: Side::Top}));
-        assert_eq!("(5, 3) Bottom", format!("{}", Move{x: 5, y: 3, side: Side::Bottom}));
+        assert_eq!("(0, 0) Top", format!("{}", Move { x: 0, y: 0, side: Side::Top }));
+        assert_eq!("(5, 3) Bottom", format!("{}", Move { x: 5, y: 3, side: Side::Bottom }));
     }
 
     #[test]
     fn pos_display() {
         let mut pos = SimplePosition::new_game(3, 3);
-        pos.make_move(Move{x: 1, y: 1, side: Side::Top});
-        pos.make_move(Move{x: 0, y: 0, side: Side::Top});
-        pos.make_move(Move{x: 0, y: 2, side: Side::Left});
+        pos.make_move(Move { x: 1, y: 1, side: Side::Top });
+        pos.make_move(Move { x: 0, y: 0, side: Side::Top });
+        pos.make_move(Move { x: 0, y: 2, side: Side::Left });
         let display = format!("{}", pos);
-        let expected = vec!("   0 1 2",
-                            "  +-+ + +",
-                            "0        ",
-                            "  + +-+ +",
-                            "1        ",
-                            "  + + + +",
-                            "2 |      ",
-                            "  + + + +",
-                            "");
+        let expected = vec![
+            "   0 1 2",
+            "  +-+ + +",
+            "0        ",
+            "  + +-+ +",
+            "1        ",
+            "  + + + +",
+            "2 |      ",
+            "  + + + +",
+            "",
+        ];
         let actual: Vec<&str> = display.split("\n").collect();
         assert_eq!(expected.len(), actual.len());
         for i in 0..expected.len() {
@@ -1234,27 +1231,33 @@ mod tests {
         assert_eq!(12, pos.legal_move_count());
         // Edge moves, for which there is only one representation
         for i in 0..2 {
-            assert!(moves.contains(&Move{ x: i, y: 0, side: Side::Top }));
-            assert!(moves.contains(&Move{ x: i, y: 1, side: Side::Bottom }));
+            assert!(moves.contains(&Move { x: i, y: 0, side: Side::Top }));
+            assert!(moves.contains(&Move { x: i, y: 1, side: Side::Bottom }));
         }
         for j in 0..2 {
-            assert!(moves.contains(&Move{ x: 0, y: j, side: Side::Left }));
-            assert!(moves.contains(&Move{ x: 1, y: j, side: Side::Right }));
+            assert!(moves.contains(&Move { x: 0, y: j, side: Side::Left }));
+            assert!(moves.contains(&Move { x: 1, y: j, side: Side::Right }));
         }
         // Interior moves, for which there are two representations
         for i in 0..2 {
-            assert!(moves.contains(&Move{ x: i, y: 0, side: Side::Bottom }) ||
-                    moves.contains(&Move{ x: i, y: 1, side: Side::Top }));
+            assert!(
+                moves.contains(&Move { x: i, y: 0, side: Side::Bottom })
+                    || moves.contains(&Move { x: i, y: 1, side: Side::Top })
+            );
         }
         for j in 0..2 {
-            assert!(moves.contains(&Move{ x: 0, y: j, side: Side::Right }) ||
-                    moves.contains(&Move{ x: 1, y: j, side: Side::Left }));
+            assert!(
+                moves.contains(&Move { x: 0, y: j, side: Side::Right })
+                    || moves.contains(&Move { x: 1, y: j, side: Side::Left })
+            );
         }
 
-        pos.make_move(Move{x: 0, y: 0, side: Side::Bottom});
+        pos.make_move(Move { x: 0, y: 0, side: Side::Bottom });
         let moves = pos.legal_moves();
-        assert!(!moves.contains(&Move{ x: 0, y: 0, side: Side::Bottom }) &&
-                !moves.contains(&Move{ x: 0, y: 1, side: Side::Top }));
+        assert!(
+            !moves.contains(&Move { x: 0, y: 0, side: Side::Bottom })
+                && !moves.contains(&Move { x: 0, y: 1, side: Side::Top })
+        );
     }
 
     #[test]
@@ -1264,16 +1267,16 @@ mod tests {
         let moves = pos.distinct_moves();
         assert_eq!(8, moves.len());
         for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-            let ground: Vec<&Move> = moves.iter()
-                .filter(|m| m.x == x && m.y == y && pos.offset(x, y, m.side).is_none()).collect();
+            let ground: Vec<&Move> =
+                moves.iter().filter(|m| m.x == x && m.y == y && pos.offset(x, y, m.side).is_none()).collect();
             assert_eq!(1, ground.len(), "({}, {}): {:?}", x, y, ground);
         }
         assert!(moves.iter().all(|&m| pos.is_legal_move(m)));
 
         // Once one of a coin's ground strings is cut, the other is distinct (so of the 11
         // legal moves, only one ground string at each of the other three corners is left out)
-        pos.make_move(Move{x: 0, y: 0, side: Side::Top});
-        assert!(pos.distinct_moves().contains(&Move{x: 0, y: 0, side: Side::Left}));
+        pos.make_move(Move { x: 0, y: 0, side: Side::Top });
+        assert!(pos.distinct_moves().contains(&Move { x: 0, y: 0, side: Side::Left }));
         assert_eq!(8, pos.distinct_moves().len());
 
         // A lone coin has four ground strings, but only one distinct move
@@ -1318,31 +1321,23 @@ mod tests {
         let pos = SimplePosition::new_game(2, 2);
 
         // A move is always equivalent to itself
-        assert!(pos.moves_equivalent(Move{x: 0, y: 0, side: Side::Left},
-                                     Move{x: 0, y: 0, side: Side::Left}));
+        assert!(pos.moves_equivalent(Move { x: 0, y: 0, side: Side::Left }, Move { x: 0, y: 0, side: Side::Left }));
 
-        assert!(pos.moves_equivalent(Move{x: 0, y: 0, side: Side::Right},
-                                     Move{x: 1, y: 0, side: Side::Left}));
-        assert!(pos.moves_equivalent(Move{x: 0, y: 0, side: Side::Bottom},
-                                     Move{x: 0, y: 1, side: Side::Top}));
+        assert!(pos.moves_equivalent(Move { x: 0, y: 0, side: Side::Right }, Move { x: 1, y: 0, side: Side::Left }));
+        assert!(pos.moves_equivalent(Move { x: 0, y: 0, side: Side::Bottom }, Move { x: 0, y: 1, side: Side::Top }));
 
-        assert!(!pos.moves_equivalent(Move{x: 0, y: 0, side: Side::Left},
-                                      Move{x: 0, y: 0, side: Side::Right}));
+        assert!(!pos.moves_equivalent(Move { x: 0, y: 0, side: Side::Left }, Move { x: 0, y: 0, side: Side::Right }));
 
         // Out of bounds
-        assert!(!pos.moves_equivalent(Move{x: 1, y: 0, side: Side::Right},
-                                      Move{x: 2, y: 0, side: Side::Left}));
+        assert!(!pos.moves_equivalent(Move { x: 1, y: 0, side: Side::Right }, Move { x: 2, y: 0, side: Side::Left }));
     }
 
     #[test]
     fn compound_move_equivalences() {
-        let pos = CompoundPosition::new(vec!(make_chain(5), make_chain(5)));
-        assert_eq!(true, pos.moves_equivalent(CPosMove::new(0, 0, 0, Side::Left),
-                                              CPosMove::new(0, 0, 0, Side::Left)));
-        assert_eq!(true, pos.moves_equivalent(CPosMove::new(0, 0, 0, Side::Right),
-                                              CPosMove::new(0, 1, 0, Side::Left)));
-        assert_eq!(false, pos.moves_equivalent(CPosMove::new(0, 0, 0, Side::Left),
-                                               CPosMove::new(1, 0, 0, Side::Left)));
+        let pos = CompoundPosition::new(vec![make_chain(5), make_chain(5)]);
+        assert_eq!(true, pos.moves_equivalent(CPosMove::new(0, 0, 0, Side::Left), CPosMove::new(0, 0, 0, Side::Left)));
+        assert_eq!(true, pos.moves_equivalent(CPosMove::new(0, 0, 0, Side::Right), CPosMove::new(0, 1, 0, Side::Left)));
+        assert_eq!(false, pos.moves_equivalent(CPosMove::new(0, 0, 0, Side::Left), CPosMove::new(1, 0, 0, Side::Left)));
     }
 
     #[test]
@@ -1350,7 +1345,7 @@ mod tests {
         let pos1 = p50();
         let mut pos2 = p50();
         assert_eq!(true, pos1.eq(&pos2));
-        let m = Move{x: 0, y: 3, side: Side::Bottom};
+        let m = Move { x: 0, y: 3, side: Side::Bottom };
         pos2.make_move(m);
         assert_eq!(false, pos1.eq(&pos2));
         pos2.undo_move(m);
@@ -1456,15 +1451,17 @@ mod tests {
         let mut pos1 = SimplePosition::new_game(width, height);
         let mut pos2 = SimplePosition::new_game(width, height);
         assert_eq!(pos1.zhash(), pos2.zhash());
-        let m = Move{x: 1, y: 1, side: Side::Top};
+        let m = Move { x: 1, y: 1, side: Side::Top };
         pos1.make_move(m);
         pos2.make_move(m);
         assert_eq!(pos1.zhash(), pos2.zhash());
 
         assert_eq!(pos1.zhash(), CompoundPosition::from_single(pos1).zhash());
 
-        assert_eq!(SimplePosition::new_end_game(width, height).zhash(),
-                   SimplePosition::new_end_game(width, height).zhash());
+        assert_eq!(
+            SimplePosition::new_end_game(width, height).zhash(),
+            SimplePosition::new_end_game(width, height).zhash()
+        );
     }
 
     fn all_hashes(pos: &mut SimplePosition) -> HashSet<u64> {
@@ -1500,7 +1497,7 @@ mod tests {
         for i in 0..width {
             for j in 0..height {
                 for s in Side::ALL {
-                    assert_eq!(false, pos.is_legal_move(Move{x: i, y: j, side: s}));
+                    assert_eq!(false, pos.is_legal_move(Move { x: i, y: j, side: s }));
                 }
             }
         }
@@ -1579,22 +1576,24 @@ mod tests {
     #[test]
     fn compound_pos_display() {
         let pos = one_long_multi_three(2, 4);
-        let expected = vec!("Component 0:",
-                            "   0 1 2 3",
-                            "  +-+-+-+-+",
-                            "0          ",
-                            "  +-+-+-+-+",
-                            "Component 1:",
-                            "   0 1 2",
-                            "  +-+-+-+",
-                            "0        ",
-                            "  +-+-+-+",
-                            "Component 2:",
-                            "   0 1 2",
-                            "  +-+-+-+",
-                            "0        ",
-                            "  +-+-+-+",
-                            "");
+        let expected = vec![
+            "Component 0:",
+            "   0 1 2 3",
+            "  +-+-+-+-+",
+            "0          ",
+            "  +-+-+-+-+",
+            "Component 1:",
+            "   0 1 2",
+            "  +-+-+-+",
+            "0        ",
+            "  +-+-+-+",
+            "Component 2:",
+            "   0 1 2",
+            "  +-+-+-+",
+            "0        ",
+            "  +-+-+-+",
+            "",
+        ];
         let display = format!("{}", pos);
         let actual: Vec<&str> = display.split("\n").collect();
         assert_eq!(expected.len(), actual.len());
@@ -1610,13 +1609,12 @@ mod tests {
 
         // We don't want the zhash to be zero just because the two sub-positions
         // have equal and cancelling hashes
-        let mut pos = CompoundPosition::new(
-            vec!(SimplePosition::new_game(3, 1), SimplePosition::new_game(3, 1)));
+        let mut pos = CompoundPosition::new(vec![SimplePosition::new_game(3, 1), SimplePosition::new_game(3, 1)]);
         let mut hashes = HashSet::new();
         hashes.insert(pos.zhash());
         for &m in &legals {
             for p in 0..2 {
-                pos.make_move(CPosMove{part: p, m: m});
+                pos.make_move(CPosMove { part: p, m: m });
                 hashes.insert(pos.zhash());
             }
         }
@@ -1626,8 +1624,14 @@ mod tests {
 
     #[test]
     fn data_round_trip() {
-        for pos in [SimplePosition::new_game(3, 2), SimplePosition::new_end_game(2, 3),
-                    p50(), ex3p12(), make_chain(4), double_loop(3)] {
+        for pos in [
+            SimplePosition::new_game(3, 2),
+            SimplePosition::new_end_game(2, 3),
+            p50(),
+            ex3p12(),
+            make_chain(4),
+            double_loop(3),
+        ] {
             let data = pos.to_data();
             let rebuilt = SimplePosition::from_data(&data).unwrap();
             assert!(pos.eq(&rebuilt), "{} vs {}", pos, rebuilt);
@@ -1668,8 +1672,8 @@ mod tests {
         let mut bad = good.clone();
         bad.v_strings[1].push(true);
         assert!(SimplePosition::from_data(&bad).is_err());
-        assert!(CompoundPosition::from_data(&CompoundPositionData{ parts: vec![] }).is_err());
-        let err = CompoundPosition::from_data(&CompoundPositionData{ parts: vec![good.clone(), bad] }).err().unwrap();
+        assert!(CompoundPosition::from_data(&CompoundPositionData { parts: vec![] }).is_err());
+        let err = CompoundPosition::from_data(&CompoundPositionData { parts: vec![good.clone(), bad] }).err().unwrap();
         assert!(err.starts_with("Part 1:"), "{}", err);
     }
 
@@ -1686,8 +1690,12 @@ mod tests {
         let pos = SimplePosition::new_game(3, 2);
         assert_eq!(Some(Move::new(0, 0, Side::Bottom)), pos.normalise_move(Move::new(0, 1, Side::Top)));
         assert_eq!(Some(Move::new(1, 1, Side::Right)), pos.normalise_move(Move::new(2, 1, Side::Left)));
-        for m in [Move::new(1, 0, Side::Top), Move::new(0, 1, Side::Left),
-                  Move::new(2, 1, Side::Bottom), Move::new(2, 1, Side::Right)] {
+        for m in [
+            Move::new(1, 0, Side::Top),
+            Move::new(0, 1, Side::Left),
+            Move::new(2, 1, Side::Bottom),
+            Move::new(2, 1, Side::Right),
+        ] {
             assert_eq!(Some(m), pos.normalise_move(m));
         }
         assert_eq!(None, pos.normalise_move(Move::new(3, 0, Side::Top)));
@@ -1715,7 +1723,8 @@ mod tests {
         let json = serde_json::to_string(&data).unwrap();
         assert_eq!(
             r#"{"parts":[{"width":2,"height":1,"h_strings":[[false,false],[false,false]],"v_strings":[[true,true,true]]}]}"#,
-            json);
+            json
+        );
         assert_eq!(data, serde_json::from_str(&json).unwrap());
     }
 
@@ -1744,7 +1753,7 @@ mod tests {
 
     // Count a coin's strings directly, independently of the valencies kept by the position
     fn count_strings(pos: &SimplePosition, x: usize, y: usize) -> usize {
-        Side::ALL.iter().filter(|&&s| pos.is_legal_move(Move{x: x, y: y, side: s})).count()
+        Side::ALL.iter().filter(|&&s| pos.is_legal_move(Move { x: x, y: y, side: s })).count()
     }
 
     fn assert_valencies(pos: &SimplePosition) {
@@ -1754,14 +1763,18 @@ mod tests {
             }
         }
         // The count of uncaptured coins is kept up to date too
-        let uncaptured = (0..pos.width()).flat_map(|x| (0..pos.height()).map(move |y| (x, y)))
-            .filter(|&(x, y)| count_strings(pos, x, y) > 0).count();
+        let uncaptured = (0..pos.width())
+            .flat_map(|x| (0..pos.height()).map(move |y| (x, y)))
+            .filter(|&(x, y)| count_strings(pos, x, y) > 0)
+            .count();
         assert_eq!(uncaptured, pos.uncaptured_coins(), "{}", pos);
         assert_eq!(uncaptured == 0, pos.is_end_of_game(), "{}", pos);
         assert_eq!(!pos.captures().is_empty(), pos.has_captures(), "{}", pos);
         // And which coins are capturable
-        let capturable: Vec<(usize, usize)> = (0..pos.width()).flat_map(|x| (0..pos.height()).map(move |y| (x, y)))
-            .filter(|&(x, y)| count_strings(pos, x, y) == 1).collect();
+        let capturable: Vec<(usize, usize)> = (0..pos.width())
+            .flat_map(|x| (0..pos.height()).map(move |y| (x, y)))
+            .filter(|&(x, y)| count_strings(pos, x, y) == 1)
+            .collect();
         assert_eq!(capturable, pos.capturable_coins().collect::<Vec<_>>(), "{}", pos);
     }
 
@@ -1783,7 +1796,7 @@ mod tests {
                 let mut m = moves[r.random_range(0..moves.len())];
                 if let Some((nx, ny)) = pos.offset(m.x, m.y, m.side) {
                     if r.random_bool(0.5) {
-                        m = Move{x: nx, y: ny, side: m.side.opposite()};
+                        m = Move { x: nx, y: ny, side: m.side.opposite() };
                     }
                 }
                 pos.make_move(m);
@@ -1835,7 +1848,7 @@ mod tests {
     #[test]
     fn compound_end_of_game() {
         // Two 1-chains: taking the first coin finishes one part but not the game
-        let mut pos = CompoundPosition::new(vec!(make_chain(1), make_chain(1)));
+        let mut pos = CompoundPosition::new(vec![make_chain(1), make_chain(1)]);
         pos.make_move(CPosMove::new(0, 0, 0, Side::Left));
         let outcome = pos.make_move(CPosMove::new(0, 0, 0, Side::Right));
         assert_eq!(1, outcome.coins_captured);

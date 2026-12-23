@@ -70,7 +70,7 @@ impl<V: CacheValue> Cache<V> {
     // table of some size holds: 7/8 of a power of 2 (at least 8).
     pub fn new(max_len: usize) -> Cache<V> {
         assert!(max_len > 0, "A cache must be able to hold at least one value");
-        Cache{ map: ZHashMap::default(), max_len: max_len, full_capacity: None, added: 0, forgotten: 0 }
+        Cache { map: ZHashMap::default(), max_len: max_len, full_capacity: None, added: 0, forgotten: 0 }
     }
 
     // A cache with no limit on its size
@@ -106,7 +106,10 @@ impl<V: CacheValue> Cache<V> {
     pub fn insert(&mut self, key: u64, value: V) {
         if self.needs_room() {
             self.make_room();
-        } else if self.full_capacity.is_none() && self.map.len() == self.map.capacity() && self.map.len() >= self.max_len / 16 {
+        } else if self.full_capacity.is_none()
+            && self.map.len() == self.map.capacity()
+            && self.map.len() >= self.max_len / 16
+        {
             // The table needs to grow, and is already a sizeable fraction of its largest size,
             // so grow it straight to that. Growing it in steps would leave the memory of each
             // smaller table free but too small for the next, so (since WebAssembly memory never
