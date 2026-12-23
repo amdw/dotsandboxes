@@ -6,10 +6,12 @@ on:
       - master
     paths:
       - 'engine/**'
+      - 'rustfmt.toml'
       - '.github/workflows/engine.yml'
   pull_request:
     paths:
       - 'engine/**'
+      - 'rustfmt.toml'
       - '.github/workflows/engine.yml'
 
 permissions: {}
@@ -41,6 +43,8 @@ jobs:
           # the cache without saving it again, so would keep restoring outdated builds)
           key: ${{ runner.os }}-cargo-${{ hashFiles('engine/Cargo.lock', 'engine/Cargo.toml') }}
           restore-keys: ${{ runner.os }}-cargo-
+      - name: Check formatting
+        run: cargo fmt --check
       # Build every target without serde, then run the tests once with it: the feature only
       # adds serialisation (and tests of it), so the other tests behave the same either way
       - name: Build
