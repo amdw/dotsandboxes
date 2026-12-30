@@ -33,8 +33,12 @@ with nothing to install. There you can:
   without loss)
 * See the last move made, optionally marked "?" if it wasn't the best
   move or "??" if it changed the outcome
-* Share any game as a link (the address bar always holds one), which
-  reopens it exactly as it was
+* Step back and play a different move to try another line. Switch
+  between lines below the board to compare the first move where they
+  differ
+* Share the selected line as a link (the address bar always holds
+  one), including which move is shown. Other lines are lost on reload.
+  A `.pos` file saves just the position shown
 
 I would be very grateful to learn of any errors in any of this
 material.

@@ -88,7 +88,7 @@ export function NewGamePanel({ initial, onLoad, onRestart }: NewGamePanelProps) 
           <button type="button" class="primary" onClick={onRestart}>
             Restart this game
           </button>
-          <p class="hint">Back to its starting position, discarding the moves played since.</p>
+          <p class="hint">Back to its starting position, discarding all lines of play.</p>
         </div>
       )}
 
@@ -218,8 +218,8 @@ export function ExportPanel({ position, name, link }: { position: PositionData; 
     <div class="panel export">
       <h2>Link to this game</h2>
       <p class="hint">
-        The whole game, from its starting position, including the moves played and the move shown. The address bar always
-        holds this link too.
+        The selected line from start to end, including which move is shown. Other lines aren't included.
+        The address bar always holds this link too.
       </p>
       <input ref={linkField} class="link" type="text" readOnly value={link} aria-label="Link to this game" onFocus={(e) => e.currentTarget.select()} />
       <div class="panel-actions">
