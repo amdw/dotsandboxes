@@ -10,7 +10,7 @@ import { ExportPanel, ImportPanel, NewGamePanel } from "./components/SetupPanels
 import { chooseEngineMove, evaluationLabels, judgeMove, formatNimstring, lineKeyOf, LOONY, nimstringLabels, partValues, positionKey, type AnalysisKind, type MoveLabels } from "./game/analysis";
 import { isCoinCaptured, lineKey, lineToMove, moveToLine, type Line } from "./game/lines";
 import { decodeGame, encodeGame } from "./game/share";
-import { canonicalSequence, current, goTo, isolatePart, newGameState, nextOwner, other, playCanonicalMoves, playMove, restart, startFromCurrent, startSplit, withStart, type GameState, type Player, type Snapshot } from "./game/state";
+import { canonicalSequence, current, currentLine, firstDifferentMove, goTo, isolatePart, newGameState, nextOwner, other, playCanonicalMoves, playMove, restart, selectLine, startFromCurrent, startSplit, withStart, type GameState, type Player, type Snapshot } from "./game/state";
 
 const VIEW_KEY = "dab-view";
 // Pause before the engine plays a move it has chosen, so that playouts can be followed
@@ -187,7 +187,7 @@ export function App() {
   const [view, setView] = useState<View>(loadView);
   const [panel, setPanel] = useState<Panel | null>(null);
   // Which players the engine plays, and whether it is paused (e.g. after moving back
-  // through the game, so as not to overwrite the moves after the position shown)
+  // through the game, so the position shown can be studied)
   const [engineSides, setEngineSides] = useState<Record<Player, boolean>>({ A: false, B: false });
   const [paused, setPaused] = useState(false);
   // The position (by positionKey) the engine last ran out of time on, its time limit then, and
@@ -297,7 +297,7 @@ export function App() {
 
   // To judge the last move, evaluate the position before it, but only if that's cheap (e.g.
   // the engine explored it while evaluating or playing), never starting a long calculation
-  const previousSnapshot = game && game.cursor > 0 ? game.snapshots[game.cursor - 1] : null;
+  const previousSnapshot = game && game.cursor > 0 ? currentLine(game)[game.cursor - 1] : null;
   const previousKey = previousSnapshot ? positionKey(previousSnapshot.position) : null;
   useEffect(() => {
     if (judgeLastMove && previousSnapshot && previousKey && !results.get(previousKey)?.evaluate) {
@@ -406,7 +406,7 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
-      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || e.altKey || e.ctrlKey || e.metaKey) return;
       const delta: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity };
       if (e.key in delta) {
         e.preventDefault();
@@ -426,12 +426,15 @@ export function App() {
   }
 
   const snap = current(game);
+  const snapshots = currentLine(game);
   const atStart = game.cursor === 0;
+  const end = snapshots.length - 1;
+  const atEnd = game.cursor === end;
   const last = showLastMove && snap.lastMove ? moveToLine(snap.lastMove) : null;
   const multiPart = snap.position.parts.length > 1;
   // Margins depend on the game's starting position, so boards don't change size during it.
   // Left and right margins are shared by all parts, so their squares/coins line up in columns.
-  const partMargins = game.snapshots[0].position.parts.map((p) => boardMargins(p, view));
+  const partMargins = snapshots[0].position.parts.map((p) => boardMargins(p, view));
   const left = Math.max(...partMargins.map((m) => m.left));
   const right = Math.max(...partMargins.map((m) => m.right));
   const margins = partMargins.map((m) => ({ ...m, left, right }));
@@ -486,9 +489,9 @@ export function App() {
   // Whether to say the engine ran out of time: only while it's still paused on that position
   const showTimedOut = timedOut !== null && engineToMove && paused && timedOut.key === key;
 
-  // Moving through the game pauses the engine, so it doesn't play over later moves
-  const navigate = (cursor: number) => {
-    setGame(goTo(game, cursor));
+  // Pause the engine while stepping through a line or comparing variations.
+  const navigate = (next: GameState) => {
+    setGame(next);
     setPaused(true);
   };
 
@@ -597,7 +600,7 @@ export function App() {
     });
   const swapFirstPlayer = () =>
     attempt(() => {
-      setGame(withStart(game, { toMove: other(game.snapshots[0].toMove) }, engine.makeMove));
+      setGame(withStart(game, { toMove: other(snapshots[0].toMove) }, engine.makeMove));
       stopEngine();
     });
 
@@ -665,7 +668,7 @@ export function App() {
           initial={sizesOf(snap.position)}
           onLoad={load}
           onRestart={
-            game.snapshots.length > 1
+            end > 0
               ? () => {
                   startGame(restart(game));
                   setPanel(null);
@@ -794,14 +797,14 @@ export function App() {
       )}
 
       <nav class="history" aria-label="Move history">
-        <button type="button" onClick={() => navigate(0)} disabled={atStart} aria-label="Go to start">
+        <button type="button" onClick={() => navigate(goTo(game, 0))} disabled={atStart} aria-label="Go to start">
           ⏮
         </button>
-        <button type="button" onClick={() => navigate(game.cursor - 1)} disabled={atStart} aria-label="Back one move">
+        <button type="button" onClick={() => navigate(goTo(game, game.cursor - 1))} disabled={atStart} aria-label="Back one move">
           ◀
         </button>
         <span class="move-count">
-          Move {game.cursor} of {game.snapshots.length - 1}
+          Move {game.cursor} of {end}
           {lastMark && (
             <span class={`move-mark ${lastMark.mark === "??" ? "blunder" : "inaccuracy"}`} title={lastMark.title}>
               {lastMark.mark}
@@ -822,13 +825,28 @@ export function App() {
             </span>
           )}
         </span>
-        <button type="button" onClick={() => navigate(game.cursor + 1)} disabled={game.cursor === game.snapshots.length - 1} aria-label="Forward one move">
+        <button type="button" onClick={() => navigate(goTo(game, game.cursor + 1))} disabled={atEnd} aria-label="Forward one move">
           ▶
         </button>
-        <button type="button" onClick={() => navigate(game.snapshots.length - 1)} disabled={game.cursor === game.snapshots.length - 1} aria-label="Go to end">
+        <button type="button" onClick={() => navigate(goTo(game, end))} disabled={atEnd} aria-label="Go to end">
           ⏭
         </button>
       </nav>
+
+      {game.lines.length > 1 && (
+        <div class="variations">
+          <select aria-label="Line of play" value={game.lineIndex} onChange={(e) => navigate(selectLine(game, Number(e.currentTarget.value)))}>
+            {game.lines.map((line, i) => (
+              <option key={i} value={i}>
+                {i === game.lineIndex
+                  ? `Line ${i + 1} of ${game.lines.length}`
+                  : `Line ${i + 1} · differs at move ${firstDifferentMove(line, snapshots)}`}
+              </option>
+            ))}
+          </select>
+          <span class="hint">Links and reloads keep only this line.</span>
+        </div>
+      )}
 
       <section class="controls" aria-label="Settings">
         <Segmented

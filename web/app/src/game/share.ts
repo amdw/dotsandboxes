@@ -14,7 +14,7 @@
 import type { PartData, PositionData } from "../engine/types";
 import type { View } from "../components/Board";
 import { allLines, lineToMove, moveToLine, type Line } from "./lines";
-import { current, goTo, newGameState, playMove, startFrom, type GameState, type MakeMove, type Player } from "./state";
+import { current, currentLine, goTo, newGameState, playMove, startFrom, type GameState, type MakeMove, type Player } from "./state";
 
 const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 // Limits on what a link may describe, matching the engine's own
@@ -66,12 +66,14 @@ function lineIndex(position: PositionData, line: Line): number {
 }
 
 export function encodeGame(game: GameState, view: View): string {
-  const start = game.snapshots[0];
+  // Links keep the selected line, including the moves ahead of the cursor.
+  const line = currentLine(game);
+  const start = line[0];
   const position = start.position;
   const params = new URLSearchParams();
   params.set("p", position.parts.map((p) => `${p.width}x${p.height}.${encodeBits(partStrings(p))}`).join(","));
 
-  const moves = game.snapshots.slice(1).map((s) => s.lastMove!);
+  const moves = line.slice(1).map((s) => s.lastMove!);
   if (moves.length > 0) {
     const lineCount = position.parts.reduce((n, p, i) => n + allLines(p, i).length, 0);
     const width = moveWidth(lineCount);
@@ -192,7 +194,7 @@ export function decodeGame(fragment: string, makeMove: MakeMove): SharedGame {
 
   const c = params.get("c");
   if (c !== null) {
-    if (!/^\d+$/.test(c) || Number(c) > game.snapshots.length - 1) throw new Error("Invalid move number in link");
+    if (!/^\d+$/.test(c) || Number(c) > currentLine(game).length - 1) throw new Error("Invalid move number in link");
     game = goTo(game, Number(c));
   }
 

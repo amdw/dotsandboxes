@@ -153,6 +153,7 @@ button,
 
 button:focus-visible,
 input:focus-visible,
+select:focus-visible,
 .move:focus-visible {
   outline: 2px solid var(--player-A);
   outline-offset: 2px;
@@ -736,6 +737,26 @@ button.part-chip {
   text-align: center;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+.variations {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 8px;
+}
+
+.variations select {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 4px 8px;
 }
 
 /* Analysis values on the legal moves */

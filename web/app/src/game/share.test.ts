@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { engine } from "../engine/engine";
 import type { CPosMove } from "../engine/types";
 import { decodeGame, encodeGame } from "./share";
-import { current, goTo, newGameState, playMove, startFrom, startFromCurrent, startSplit, withStart, type GameState } from "./state";
+import { current, goTo, newGameState, playMove, selectLine, startFrom, startFromCurrent, startSplit, withStart, type GameState } from "./state";
 import { loadTestEngine } from "./testEngine";
 
 beforeAll(loadTestEngine);
@@ -49,6 +49,15 @@ describe("shareable links", () => {
     roundTrip(goTo(game, 0));
   });
 
+  it("shares just the selected line, including moves beyond the cursor", () => {
+    const original = decodeGame("p=3x3.____&m=ABC&c=1", engine.makeMove).game;
+    const branch = playMove(original, { part: 0, m: { x: 2, y: 0, side: "Top" } }, engine.makeMove);
+    expect(encodeGame(branch, "dab")).toBe("p=3x3.____&m=AC");
+    const link = encodeGame(goTo(selectLine(branch, 0), 1), "dab");
+    expect(link).toBe("p=3x3.____&m=ABC&c=1");
+    expect(decodeGame(link, engine.makeMove).game).toEqual(original);
+  });
+
   it("round-trip game records and compound positions", () => {
     let record = newGameState(example("3x3-sample-game").position);
     for (const m of example("3x3-sample-game").moves) record = playMove(record, m, engine.makeMove);
@@ -87,7 +96,7 @@ describe("shareable links", () => {
     let owned = playSome(newGameState(engine.newGame([[2, 2]])), 4);
     owned = startFromCurrent(owned);
     roundTrip(owned);
-    roundTrip(withStart(owned, { toMove: owned.snapshots[0].toMove === "A" ? "B" : "A" }, engine.makeMove));
+    roundTrip(withStart(owned, { toMove: current(owned).toMove === "A" ? "B" : "A" }, engine.makeMove));
   });
 
   it("reject broken links", () => {

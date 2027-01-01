@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { engine } from "../engine/engine";
 import type { CPosMove } from "../engine/types";
-import { canonicalSequence, current, goTo, isolatePart, newGameState, nextOwner, playCanonicalMoves, playMove, restart, startFrom, startFromCurrent, startSplit, withStart } from "./state";
+import { canonicalSequence, current, currentLine, goTo, isolatePart, newGameState, nextOwner, playCanonicalMoves, playMove, restart, selectLine, startFrom, startFromCurrent, startSplit, withStart, type GameState } from "./state";
 import { loadTestEngine } from "./testEngine";
 
 beforeAll(loadTestEngine);
@@ -37,19 +37,60 @@ describe("game state", () => {
     expect(end.scores.A + end.scores.B).toBe(4);
   });
 
-  it("moves back and forward, and truncates history when moving from earlier", () => {
+  it("keeps the original continuation when playing a different move", () => {
     let game = newGameState(engine.newGame([[2, 2]]));
     game = playMove(game, mv(0, 0, "Top"), engine.makeMove);
     game = playMove(game, mv(1, 0, "Top"), engine.makeMove);
-    expect(game.snapshots).toHaveLength(3);
+    expect(currentLine(game)).toHaveLength(3);
     game = goTo(game, 1);
     expect(current(game).lastMove).toEqual(mv(0, 0, "Top"));
     expect(goTo(game, -5).cursor).toBe(0);
     expect(goTo(game, 99).cursor).toBe(2);
+    const original = game;
     game = playMove(game, mv(0, 1, "Bottom"), engine.makeMove);
-    expect(game.snapshots).toHaveLength(3);
+    expect(game.lines).toHaveLength(2);
+    expect(game.lineIndex).toBe(1);
+    expect(currentLine(game)).toHaveLength(3);
     expect(game.cursor).toBe(2);
     expect(current(game).lastMove).toEqual(mv(0, 1, "Bottom"));
+    const back = selectLine(game, 0);
+    expect(back.cursor).toBe(2);
+    expect(currentLine(back)).toBe(currentLine(original));
+    expect(original.lines).toHaveLength(1);
+  });
+
+  it("switches at the first different move and remembers nested continuations", () => {
+    const play = (game: GameState, x: number) => playMove(game, mv(x, 0, "Top"), engine.makeMove);
+    const start = newGameState(engine.newGame([[4, 1]]));
+    const first = play(play(play(start, 0), 1), 2);
+    const second = play(play(goTo(first, 1), 2), 1);
+    const third = play(goTo(second, 2), 3);
+    const fourth = play(goTo(third, 0), 1);
+
+    expect(fourth.lines).toHaveLength(4);
+    expect(selectLine(fourth, 2).cursor).toBe(1);
+    expect(selectLine(third, 1).cursor).toBe(3);
+    const back = selectLine(third, 0);
+    expect(back.cursor).toBe(2);
+    expect(current(goTo(back, 3))).toBe(current(first));
+    // Follow the selected line through a shared prefix, not the first line containing that move.
+    expect(play(goTo(third, 1), 2).lineIndex).toBe(2);
+    expect(play(goTo(third, 2), 1).lineIndex).toBe(1);
+    // The same position reached by a different order of moves has a different history.
+    expect(current(first).position).toEqual(current(second).position);
+    expect(current(first)).not.toBe(current(second));
+    expect(restart(fourth)).toEqual(start);
+    expect(startFromCurrent(fourth).lines).toHaveLength(1);
+  });
+
+  it("recognises the same edge from either side, but distinguishes parts", () => {
+    const start = newGameState(engine.newGame([[2, 1], [2, 1]]));
+    const first = playMove(start, mv(0, 0, "Right"), engine.makeMove);
+    const second = playMove(goTo(first, 0), mv(0, 0, "Right", 1), engine.makeMove);
+    const replay = playMove(goTo(second, 0), mv(1, 0, "Left"), engine.makeMove);
+    expect(replay.lines).toHaveLength(2);
+    expect(replay.lineIndex).toBe(0);
+    expect(current(replay)).toBe(current(first));
   });
 
   it("reports engine errors for illegal moves", () => {
@@ -64,7 +105,7 @@ describe("game state", () => {
     game = playMove(game, mv(0, 0, "Left"), engine.makeMove); // A opens
     game = playMove(game, mv(0, 0, "Right"), engine.makeMove); // B takes one, moves again
     const fresh = startFrom(current(game));
-    expect(fresh.snapshots).toHaveLength(1);
+    expect(currentLine(fresh)).toHaveLength(1);
     expect(current(fresh).toMove).toBe("B");
     expect(current(fresh).scores).toEqual({ A: 0, B: 1 });
     expect(current(fresh).owners[0][0]).toEqual(["B", null, null]);
@@ -82,7 +123,7 @@ describe("game state", () => {
     const chain = engine.examples().find((e) => e.id === "nimstring-examples")!.position.parts[5];
     let game = newGameState({ parts: [chain] });
     game = playMove(game, mv(0, 0, "Left"), engine.makeMove);
-    game = startFrom(playMove(game, mv(0, 0, "Right"), engine.makeMove).snapshots.at(-1)!);
+    game = startFrom(current(playMove(game, mv(0, 0, "Right"), engine.makeMove)));
     game = playMove(game, mv(1, 0, "Right"), engine.makeMove); // B takes another
     game = playMove(game, mv(2, 0, "Right"), engine.makeMove); // and the last
     game = goTo(game, 1);
@@ -90,11 +131,37 @@ describe("game state", () => {
     const owners = [[["A", null, null] as ("A" | "B" | null)[]]];
     const changed = withStart(game, { owners, toMove: "A" }, engine.makeMove);
     expect(changed.cursor).toBe(1);
-    expect(changed.snapshots).toHaveLength(3);
-    expect(changed.snapshots[0].scores).toEqual({ A: 1, B: 0 });
+    expect(currentLine(changed)).toHaveLength(3);
+    expect(currentLine(changed)[0].scores).toEqual({ A: 1, B: 0 });
     // Now A makes the later captures, on top of the edited start
-    expect(changed.snapshots[2].scores).toEqual({ A: 3, B: 0 });
-    expect(changed.snapshots[2].owners[0][0]).toEqual(["A", "A", "A"]);
+    expect(currentLine(changed)[2].scores).toEqual({ A: 3, B: 0 });
+    expect(currentLine(changed)[2].owners[0][0]).toEqual(["A", "A", "A"]);
+  });
+
+  it("replays shared moves once and updates scores and turns on every line", () => {
+    const parts = engine.examples().find((e) => e.id === "nimstring-examples")!.position.parts;
+    // Start with a captured coin in one part. In the other, open a 2-chain,
+    // then either take a coin or leave both for the opponent.
+    const game = newGameState({ parts: [parts[0], parts[4]] });
+    const start = startFromCurrent(playMove(game, mv(0, 0, "Left"), engine.makeMove));
+    const opened = playMove(start, mv(0, 0, "Left", 1), engine.makeMove);
+    const take = playMove(opened, mv(0, 0, "Right", 1), engine.makeMove);
+    const leave = playMove(goTo(take, 1), mv(1, 0, "Right", 1), engine.makeMove);
+
+    let calls = 0;
+    const changed = withStart(leave, { owners: [[["B"]], [[null, null]]], toMove: "B" }, (position, move) => {
+      calls++;
+      return engine.makeMove(position, move);
+    });
+    expect(calls).toBe(3);
+    expect(changed.lineIndex).toBe(1);
+    expect(current(changed).scores).toEqual({ A: 0, B: 1 });
+    expect(current(changed).toMove).toBe("B");
+    const alternative = selectLine(changed, 0);
+    expect(alternative.cursor).toBe(2);
+    expect(current(alternative).scores).toEqual({ A: 1, B: 1 });
+    expect(current(alternative).toMove).toBe("A");
+    expect(current(alternative).owners[1][0]).toEqual(["A", null]);
   });
 
   it("keeps a compound game going until every part is finished", () => {
@@ -118,7 +185,7 @@ describe("game state", () => {
     const split = engine.split(current(game).position)!;
     expect(split.parts).toHaveLength(2);
     const fresh = startSplit(game, split);
-    expect(fresh.snapshots).toHaveLength(1);
+    expect(currentLine(fresh)).toHaveLength(1);
     expect(current(fresh).toMove).toBe("B");
     expect(current(fresh).scores).toEqual({ A: 0, B: 1 });
     expect(fresh.baseScores).toEqual({ A: 0, B: 1 });
@@ -167,7 +234,7 @@ describe("game state", () => {
     expect(current(game).scores).toEqual({ A: 1, B: 1 });
 
     const chainOnly = isolatePart(game, 1);
-    expect(chainOnly.snapshots).toHaveLength(1);
+    expect(currentLine(chainOnly)).toHaveLength(1);
     expect(current(chainOnly).position.parts).toEqual([current(game).position.parts[1]]);
     expect(current(chainOnly).owners).toEqual([[["B", null, null]]]);
     expect(current(chainOnly).scores).toEqual({ A: 0, B: 1 });
@@ -200,7 +267,7 @@ describe("game state", () => {
     game = goTo(game, 1);
 
     const restarted = restart(game);
-    expect(restarted.snapshots).toHaveLength(1);
+    expect(currentLine(restarted)).toHaveLength(1);
     expect(current(restarted)).toEqual(start);
     expect(restarted.baseScores).toEqual(game.baseScores);
     expect(restarted.voids).toBe(game.voids);
@@ -213,12 +280,25 @@ describe("game state", () => {
     game = playMove(game, mv(0, 0, "Left"), engine.makeMove);
     expect(engine.canonicalMoves(current(game).position)).toHaveLength(1);
     game = playCanonicalMoves(game, engine.canonicalMoves, engine.makeMove);
-    expect(game.snapshots).toHaveLength(5);
+    expect(currentLine(game)).toHaveLength(5);
     expect(current(game).scores).toEqual({ A: 0, B: 3 });
     expect(current(game).toMove).toBe("B");
     expect(engine.canonicalMoves(current(game).position)).toEqual([]);
     // With nothing canonical, nothing happens
     expect(playCanonicalMoves(game, engine.canonicalMoves, engine.makeMove)).toBe(game);
+  });
+
+  it("can branch into a canonical sequence and follow it again without duplicating it", () => {
+    const game = newGameState(engine.examples().find((e) => e.id === "double-deal")!.position);
+    const opened = playMove(game, mv(0, 0, "Left"), engine.makeMove);
+    const other = playMove(opened, mv(0, 1, "Left"), engine.makeMove);
+    const captures = playCanonicalMoves(goTo(other, 1), engine.canonicalMoves, engine.makeMove);
+    expect(captures.lines).toHaveLength(2);
+    expect(captures.cursor).toBe(4);
+    const back = selectLine(captures, 0);
+    expect(current(back)).toBe(current(other));
+    const replay = playCanonicalMoves(goTo(back, 1), engine.canonicalMoves, engine.makeMove);
+    expect(replay).toEqual(captures);
   });
 
   it("finds the whole canonical sequence, including taking the last chain", () => {
