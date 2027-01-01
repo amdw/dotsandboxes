@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Web interface to the dots-and-boxes engine",
-  "license": "AGPL-3.0-or-later",
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "build:wasm": "cargo build --release --target wasm32-unknown-unknown --manifest-path ../engine-wasm/Cargo.toml && wasm-bindgen --target web --remove-name-section --out-dir src/wasm ../engine-wasm/target/wasm32-unknown-unknown/release/dabengine_wasm.wasm",

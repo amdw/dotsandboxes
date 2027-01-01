@@ -3,6 +3,7 @@ name = "dabengine-wasm"
 version = "0.1.0"
 authors = ["Andrew Medworth <github@medworth.org.uk>"]
 edition = "2024"
+license = "Apache-2.0"
 description = "WebAssembly bindings to the dots-and-boxes engine, for the web interface"
 
 [lib]

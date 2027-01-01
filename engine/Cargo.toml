@@ -3,6 +3,7 @@ name = "dabengine"
 version = "0.1.0"
 authors = ["Andrew Medworth <github@medworth.org.uk>"]
 edition = "2024"
+license = "Apache-2.0"
 
 [dependencies]
 # Only seeded StdRng is used, so OS randomness (which doesn't build for WebAssembly) isn't needed

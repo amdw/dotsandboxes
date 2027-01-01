@@ -139,18 +139,19 @@ preview the website locally, see [web/README.md](web/README.md).
 
 # Licensing
 
-All material in this repository is Copyright 2016-2020, 2022, 2026 Andrew Medworth
-(github@medworth.org.uk).
+The material in this repository is Copyright Andrew Medworth
+(github@medworth.org.uk) and contributors. Contributors keep the
+copyright in their contributions.
 
-The Dots-and-Boxes paper is licensed under a Creative Commons license
-as follows.
+The Dots-and-Boxes paper (`dotsandboxes.tex` and the PDF built from
+it) is licensed under a Creative Commons license as follows.
 
 <a rel="license" href="http://creativecommons.org/licenses/by-nc-sa/4.0/"><img alt="Creative Commons License" style="border-width:0" src="https://i.creativecommons.org/l/by-nc-sa/4.0/88x31.png" /></a><br /><span xmlns:dct="http://purl.org/dc/terms/" property="dct:title">Dots-and-Boxes</span> by <a xmlns:cc="http://creativecommons.org/ns#" href="https://github.com/amdw/dotsandboxes" property="cc:attributionName" rel="cc:attributionURL">Andrew Medworth</a> is licensed under a <a rel="license" href="http://creativecommons.org/licenses/by-nc-sa/4.0/">Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License</a>.<br />Based on a work at <a xmlns:dct="http://purl.org/dc/terms/" href="https://github.com/amdw/dotsandboxes" rel="dct:source">https://github.com/amdw/dotsandboxes</a>.
 
-The software in this repository is licensed under the GNU Affero
-General Public License, as per the file LICENSE.txt.
+Everything else in this repository, including the software, is licensed
+under the [Apache License, Version 2.0](LICENSE.txt), unless marked
+otherwise.
 
-I am happy to consider requests to re-license this software under a
-non-copyleft open source license. Just get in touch with me to let me
-know what you want to do and how the current license is
-inconveniencing you.
+Contributions to anything other than the paper are accepted under the
+Apache License, Version 2.0. If you would like to contribute to the
+paper, please get in touch first, so that we can agree the terms.
